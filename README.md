@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/himnay/learning-crypto/actions/workflows/ci.yml/badge.svg)](https://github.com/himnay/learning-crypto/actions/workflows/ci.yml)
 
-Companion code for the [Hashing](https://github.com/himnay/learning/blob/main/learning-security-tls.md#4-hashing) and [Symmetric encryption](https://github.com/himnay/learning/blob/main/learning-security-tls.md#5-symmetric-encryption) sections of the TLS note in [himnay/learning](https://github.com/himnay/learning). Each algorithm has its own package with three things:
+Companion code for the [Hashing](https://github.com/himnay/learning/blob/main/learning-security-crypto.md#1-hashing) and [Symmetric encryption](https://github.com/himnay/learning/blob/main/learning-security-crypto.md#2-symmetric-encryption) sections of the crypto note in [himnay/learning](https://github.com/himnay/learning). Each algorithm has its own package with three things:
 
 - a ***wrapper*** that calls the JDK or Bouncy Castle the right way;
 - a ***from-scratch*** version of the core primitive, where writing it out teaches something;
@@ -603,10 +603,10 @@ round 10   : SubBytes → ShiftRows →              AddRoundKey(k10)
   - after round 1, about one column differs (fewer than 32 bits);
   - after round 2, about 64 of the 128 bits differ.
 
-  The TLS note walks through the same rounds in [§17](https://github.com/himnay/learning/blob/main/learning-security-tls.md#17-how-do-aes-rounds-and-diffie-hellman-key-agreement-work-internally).
+  The crypto note walks through the same rounds in [§6](https://github.com/himnay/learning/blob/main/learning-security-crypto.md#6-how-do-aes-rounds-and-diffie-hellman-key-agreement-work-internally).
 - ***Security (as of 2026):***
   - The best attack on full AES (biclique, 2011) saves less than 2 bits of work, which is irrelevant.
-  - Grover's quantum search halves the effective key length, so AES-256 is the long-term choice and is required by CNSA 2.0. See the TLS note's [post-quantum section](https://github.com/himnay/learning/blob/main/learning-security-tls.md#16-what-is-post-quantum-cryptography).
+  - Grover's quantum search halves the effective key length, so AES-256 is the long-term choice and is required by CNSA 2.0. See the crypto note's [post-quantum section](https://github.com/himnay/learning/blob/main/learning-security-crypto.md#5-what-is-post-quantum-cryptography).
 - ***Real implementations use AES-NI or ARMv8 instructions***, which are constant-time and run at GB/s. Table-based software AES like `AesFromScratch` leaks key bits through cache timing (Bernstein 2005; Osvik, Shamir and Tromer 2005).
 
 <a id="modes"></a>
@@ -779,7 +779,7 @@ SymmetricCipher legacy = new TripleDes(oldKey);                    // decrypt-an
 ### <span style="color:hsl(80,80%,50%)">10.2 How do I store a secret key in Java?</span>
 
 - ***`SecretKeyStore.save(path, storePassword, alias, key)` and `load(...)`*** use a ***PKCS12*** keystore (`KeyStore.SecretKeyEntry`). Saving again adds entries to the existing file.
-- ***PKCS12 has been the default keystore type since Java 9.*** JCEKS is legacy and protects entries with the weak `PBEWithMD5AndTripleDES`. See the TLS note's [KeyStore section](https://github.com/himnay/learning/blob/main/learning-security-tls.md#12-keystore-and-truststore-in-java).
+- ***PKCS12 has been the default keystore type since Java 9.*** JCEKS is legacy and protects entries with the weak `PBEWithMD5AndTripleDES`. See the TLS note's [KeyStore section](https://github.com/himnay/learning/blob/main/learning-security-tls.md#8-keystore-and-truststore-in-java).
 - ***The keystore password comes from a secret manager or the environment***, never from source code.
 - ***In production, prefer a KMS or HSM with envelope encryption:***
   - a data key encrypts the data;
@@ -901,5 +901,6 @@ Attacks and papers:
 
 Related notes and repos:
 
-- TLS note: [§4 Hashing](https://github.com/himnay/learning/blob/main/learning-security-tls.md#4-hashing) · [§5 Symmetric encryption](https://github.com/himnay/learning/blob/main/learning-security-tls.md#5-symmetric-encryption) · [§12 KeyStore and TrustStore](https://github.com/himnay/learning/blob/main/learning-security-tls.md#12-keystore-and-truststore-in-java) · [§16 Post-quantum cryptography](https://github.com/himnay/learning/blob/main/learning-security-tls.md#16-what-is-post-quantum-cryptography) · [§17 AES rounds](https://github.com/himnay/learning/blob/main/learning-security-tls.md#17-how-do-aes-rounds-and-diffie-hellman-key-agreement-work-internally)
+- Crypto note: [§1 Hashing](https://github.com/himnay/learning/blob/main/learning-security-crypto.md#1-hashing) · [§2 Symmetric encryption](https://github.com/himnay/learning/blob/main/learning-security-crypto.md#2-symmetric-encryption) · [§5 Post-quantum cryptography](https://github.com/himnay/learning/blob/main/learning-security-crypto.md#5-what-is-post-quantum-cryptography) · [§6 AES rounds](https://github.com/himnay/learning/blob/main/learning-security-crypto.md#6-how-do-aes-rounds-and-diffie-hellman-key-agreement-work-internally)
+- TLS note: [§8 KeyStore and TrustStore](https://github.com/himnay/learning/blob/main/learning-security-tls.md#8-keystore-and-truststore-in-java)
 - [learning-mtls](https://github.com/himnay/learning-mtls): mutual TLS and OAuth 2.0 between Spring Boot services · [learning-totp](https://github.com/himnay/learning-totp): HMAC-based one-time passwords
