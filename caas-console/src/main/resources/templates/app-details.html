@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${app.name})}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <div class="page-title">
+        <div>
+            <h1 th:text="${app.name}">payments-service</h1>
+            <p class="subtitle" th:text="${app.owner}">team-payments</p>
+        </div>
+    </div>
+
+    <nav th:replace="~{layout :: tabs(${app}, 'details')}"></nav>
+
+    <section class="card">
+        <h2>Application</h2>
+        <dl class="fields">
+            <dt>Name</dt>
+            <dd th:text="${app.name}">payments-service</dd>
+            <dt>Owner</dt>
+            <dd th:text="${app.owner}">team-payments</dd>
+            <dt>Description</dt>
+            <dd th:text="${app.description} ?: '—'">Card payments</dd>
+            <dt>API key</dt>
+            <dd><code th:text="|${app.apiKeyPrefix}…|">caas_…</code>
+                <span class="muted">The full key was shown once, at registration.</span></dd>
+            <dt>Registered</dt>
+            <dd th:text="${@dates.day(app.createdAt)}">09 DEC 2026</dd>
+            <dt>Application ID</dt>
+            <dd><code th:text="${app.id}">3f2b6c1e-…</code></dd>
+        </dl>
+    </section>
+
+    <section class="card">
+        <h2>Keys</h2>
+        <div class="counts">
+            <div class="count"><strong th:text="${app.keyCounts?.active}">0</strong><span>Active</span></div>
+            <div class="count"><strong th:text="${app.keyCounts?.grace}">0</strong><span>Grace</span></div>
+            <div class="count"><strong th:text="${app.keyCounts?.expired}">0</strong><span>Expired</span></div>
+            <div class="count"><strong th:text="${app.keyCounts?.disabled}">0</strong><span>Disabled</span></div>
+            <div class="count"><strong th:text="${app.keyCounts?.rotationDue}">0</strong><span>Rotation due</span></div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Calling CaaS</h2>
+        <p>Services call the crypto API with this application's API key in the <code>X-API-Key</code> header. Every
+            operation can be tried in <a th:href="|${serverBaseUrl}/swagger-ui.html|"
+                                         th:text="|${serverBaseUrl}/swagger-ui.html|">Swagger UI</a>.</p>
+        <p>To encrypt, replace <code>&lt;alias&gt;</code> with one of the application's Encrypt keys from the Key
+            inventory:</p>
+        <pre class="code"><code id="curl-encrypt">curl -X POST [[${serverBaseUrl}]]/api/v1/crypto/encrypt \
+  -H "X-API-Key: $CAAS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"keyAlias":"&lt;alias&gt;","plaintext":"aGVsbG8="}'</code></pre>
+        <button class="button" type="button" data-copy="#curl-encrypt">Copy</button>
+    </section>
+</main>
+</body>
+</html>

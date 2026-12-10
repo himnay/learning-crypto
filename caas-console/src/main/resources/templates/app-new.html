@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Register application')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <div class="page-title">
+        <div>
+            <h1>Register application</h1>
+            <p class="subtitle">The application gets an API key, shown once, to call the crypto API with.</p>
+        </div>
+    </div>
+
+    <form class="card form" method="post" th:action="@{/apps}" th:object="${form}">
+        <div class="alert error" role="alert" th:if="${serverError}" th:text="${serverError}">The server refused it.</div>
+
+        <label for="name">Name</label>
+        <input type="text" th:field="*{name}" maxlength="100" autofocus>
+        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}">Name is required</div>
+
+        <label for="owner">Owner</label>
+        <input type="text" th:field="*{owner}" placeholder="the team that runs it">
+        <div class="field-error" th:if="${#fields.hasErrors('owner')}" th:errors="*{owner}">Owner is required</div>
+
+        <label for="description">Description <span class="optional">(optional)</span></label>
+        <textarea th:field="*{description}" rows="3"></textarea>
+
+        <div class="actions">
+            <button class="button primary" type="submit">Register application</button>
+            <a class="button" th:href="@{/}">Cancel</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

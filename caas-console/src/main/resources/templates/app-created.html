@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Application registered')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <div class="page-title">
+        <h1>Application registered</h1>
+    </div>
+
+    <section class="card">
+        <p><strong th:text="${registered.name}">orders-service</strong> is registered. This is its API key:</p>
+        <div class="secret">
+            <code id="api-key" th:text="${registered.apiKey}">caas_…</code>
+            <button class="button" type="button" data-copy="#api-key">Copy</button>
+        </div>
+        <div class="alert warning" role="alert">You can't see this key again. Copy it now and keep it in your secret
+            store; the console and the server keep only a hash of it.</div>
+        <div class="actions">
+            <a class="button primary" th:href="@{/apps/{id}/details(id=${registered.id})}">Go to the application</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Request refused')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <section class="card">
+        <h1>The CaaS server refused the request</h1>
+        <p><strong th:text="|HTTP ${status}|">HTTP 404</strong> <code th:if="${code}" th:text="${code}">KEY_NOT_FOUND</code></p>
+        <p th:text="${detail}">no key 20261209171050847</p>
+        <div class="actions">
+            <a class="button primary" th:href="@{/}">Back to applications</a>
+        </div>
+    </section>
+</main>
+</body>
+</html>

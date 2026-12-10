@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${title} · CaaS Console|">CaaS Console</title>
+    <link rel="stylesheet" th:href="@{/css/caas.css}">
+    <script th:src="@{/js/copy.js}" defer></script>
+</head>
+<body>
+
+<header th:fragment="header" class="app-header">
+    <a class="brand" th:href="@{/}">CaaS Console</a>
+    <nav class="app-nav">
+        <a th:href="@{/}">Applications</a>
+    </nav>
+</header>
+
+<nav th:fragment="tabs(app, active)" class="tabs" aria-label="Application">
+    <a th:href="@{/apps/{id}/details(id=${app.id})}" th:classappend="${active == 'details'} ? 'active'">Details</a>
+    <a th:href="@{/apps/{id}/keys(id=${app.id})}" th:classappend="${active == 'keys'} ? 'active'">Key inventory</a>
+</nav>
+
+</body>
+</html>

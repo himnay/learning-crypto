@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('Applications')}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <div class="page-title">
+        <div>
+            <h1>Applications</h1>
+            <p class="subtitle">Every application that calls CaaS, and the state of its keys.</p>
+        </div>
+        <a class="button primary" th:href="@{/apps/new}">Register application</a>
+    </div>
+
+    <p class="card empty" th:if="${#lists.isEmpty(apps)}">No applications yet. Register one, then create its keys.</p>
+
+    <table class="grid" th:unless="${#lists.isEmpty(apps)}">
+        <thead>
+        <tr>
+            <th>Name</th>
+            <th>Owner</th>
+            <th>API key</th>
+            <th>Active</th>
+            <th>Grace</th>
+            <th>Expired</th>
+            <th>Disabled</th>
+            <th>Rotation due</th>
+            <th>Registered</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="app : ${apps}">
+            <td><a th:href="@{/apps/{id}/details(id=${app.id})}" th:text="${app.name}">payments-service</a></td>
+            <td th:text="${app.owner}">team-payments</td>
+            <td><code th:text="|${app.apiKeyPrefix}…|">caas_…</code></td>
+            <td th:text="${app.keyCounts?.active}">0</td>
+            <td th:text="${app.keyCounts?.grace}">0</td>
+            <td th:text="${app.keyCounts?.expired}">0</td>
+            <td th:text="${app.keyCounts?.disabled}">0</td>
+            <td><span th:text="${app.keyCounts?.rotationDue}"
+                      th:classappend="${app.keyCounts != null and app.keyCounts.rotationDue > 0} ? 'badge warning'">0</span></td>
+            <td th:text="${@dates.day(app.createdAt)}">09 DEC 2026</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
