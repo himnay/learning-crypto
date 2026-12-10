@@ -149,15 +149,18 @@ learning-crypto/                 root pom: packaging pom, modules, shared proper
 
 **Profiles.** Only safe algorithms are offered:
 
-| Profile | Format (UI) | Usage (UI) | Algorithm | Library class |
-|---------|-------------|------------|-----------|---------------|
-| `AES128-GCM` | AES 128 | Encrypt, Decrypt | AES-128-GCM | `AesGcm` |
-| `AES256-GCM` | AES 256 | Encrypt, Decrypt | AES-256-GCM | `AesGcm` |
-| `CHACHA20-POLY1305` | ChaCha20 256 | Encrypt, Decrypt | ChaCha20-Poly1305 | `ChaCha20Poly1305` |
-| `HMAC-SHA256` | HMAC 256 | Sign, Verify | HmacSHA256 | `Hmac` |
-| `HMAC-SHA384` | HMAC 384 | Sign, Verify | HmacSHA384 | `Hmac` |
-| `HMAC-SHA512` | HMAC 512 | Sign, Verify | HmacSHA512 | `Hmac` |
-| `AES256-KW` | AES 256 | Wrap key, Unwrap key | AES Key Wrap, RFC 3394 | `AesKeyWrap` |
+| Profile | Format (UI) | Usage (UI) | Token (§5.4) | Library classes |
+|---------|-------------|------------|--------------|-----------------|
+| `AES128-GCM` | AES 128 | Encrypt, Decrypt | JWE: `alg` A128KW, `enc` A256GCM, `typ` caas-ciphertext | `AesKeyWrap`, `AesGcm` |
+| `AES256-GCM` | AES 256 | Encrypt, Decrypt | JWE: `alg` A256KW, `enc` A256GCM, `typ` caas-ciphertext | `AesKeyWrap`, `AesGcm` |
+| `HMAC-SHA256` | HMAC 256 | Sign, Verify | JWS: `alg` HS256, `typ` caas-sig | `Hmac` |
+| `HMAC-SHA384` | HMAC 384 | Sign, Verify | JWS: `alg` HS384, `typ` caas-sig | `Hmac` |
+| `HMAC-SHA512` | HMAC 512 | Sign, Verify | JWS: `alg` HS512, `typ` caas-sig | `Hmac` |
+| `AES256-KW` | AES 256 | Wrap key, Unwrap key | JWE: `alg` A256KW, `enc` A256GCM, `typ` caas-dek | `AesKeyWrap`, `AesGcm` |
+
+An encryption key is a key-encryption key. It wraps a fresh AES-256-GCM content key for every token, so the data is
+always AES-256-GCM, and the profile's size is the size of the wrapping key. ChaCha20-Poly1305 was dropped on
+2026-12-10: JOSE registers no ChaCha20 algorithm, so its tokens couldn't be JWE.
 
 Key material comes from the library's CSPRNG helpers (`Bytes.random`, `Hmac.newKey`, `AesKeys.generate`). HMAC
 keys are as long as the hash output, as the library recommends.
@@ -203,36 +206,77 @@ An explicit target must belong to the same application, be Active and have the s
 for `reencrypt`, Wrap/Unwrap for `rewrap`). Its profile may differ, so data can move from AES-128-GCM to
 AES-256-GCM, for example **(call)**.
 
-### 5.4 Tokens: ciphertexts, signatures, encrypted DEKs **(decided 2026-12-10: unsigned JWE-style `header.payload`; details are calls)**
+### 5.4 Tokens: JWE for ciphertexts and data keys, JWS for signatures **(decided 2026-12-10: standard JWE Compact Serialization, five parts; the owner delegated the details to session learning-27, and these are its decisions)**
 
-Every output a caller must hand back later is a compact, JWE-style token in two parts, both base64url without
-padding **(decided)**:
+Every output a caller must hand back later is a standard JOSE compact token.
+
+**Ciphertexts and encrypted data keys** use JWE Compact Serialization (RFC 7516): five base64url segments without
+padding.
 
 ```
-<header>.<payload>
-eyJ2IjoxLCJhbGciOiJBRVMyNTYtR0NNIiwia2lkIjoiMjAyNjEyMDkxNzEwNTA4NDcifQ.<payload>
-header decoded: {"v":1,"alg":"AES256-GCM","kid":"20261209171050847"}
+BASE64URL(protected header) . BASE64URL(encrypted CEK) . BASE64URL(IV) . BASE64URL(ciphertext) . BASE64URL(tag)
+eyJhbGciOiJBMjU2S1ciLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiMjAyNjEyMDkxNzEwNTA4NDciLCJ0eXAiOiJjYWFzLWNpcGhlcnRleHQifQ.<40 bytes>.<12 bytes>.<data>.<16 bytes>
+header decoded: {"alg":"A256KW","enc":"A256GCM","kid":"20261209171050847","typ":"caas-ciphertext"}
 ```
 
-- **Header:** a small JSON object holding the format version (`v`), the key's profile (`alg`) and the key alias
-  (`kid`). It tells CaaS everything it needs to decrypt the payload, and it holds nothing secret **(decided:
-  the header carries the decryption information; call: the fields)**.
-- **Payload:** encrypted **(decided)**. For an AEAD it is the library's message, `nonce ‖ ciphertext ‖ tag`. The
-  nonce stays in the payload rather than the header because crypto-core's AEAD classes choose the nonce inside
-  `encrypt` **(call)**. For HMAC the payload is the tag, and for an encrypted DEK it is the AES-KW output: every
-  token has the same shape **(call)**.
-- Decrypt, verify and unwrap read `kid` from the header, so callers never track which key was used. After a
-  rotation, an old token keeps decrypting for as long as CaaS holds its key and §5.3 allows: until the old key's
-  own expiry.
-- The header is unsigned, as the owner asked, but for AEADs it is still protected: the encoded header segment,
-  exactly as sent, is the associated data (as RFC 7516 §5.1 does), followed by any caller AAD, length-prefixed so
-  the split is unambiguous. Any change to the header fails the tag.
-- The header never chooses the key or the algorithm. CaaS loads the key by `kid`, takes the algorithm from the
-  key's stored profile, and rejects a header whose `alg` differs. It accepts only the canonical header it writes
-  itself: no unknown or duplicate fields, no reordering, and a size cap.
-- The per-application rule still holds: a caller can use only tokens whose `kid` belongs to its own application.
-- In Java the token is a record of the two Strings, `CaasToken(header, payload)` **(decided)**.
-- The format is JWE-inspired, not a standard JWE (compact JWE has five parts), so JOSE libraries can't read it.
+- **Envelope per token.** Every token gets a fresh random 256-bit content-encryption key (CEK). The data is
+  encrypted with AES-256-GCM under the CEK (`enc` `A256GCM`, crypto-core `AesGcm`). The CEK is wrapped with AES
+  Key Wrap under the CaaS key named by `kid` (`alg` `A256KW`, or `A128KW` for a 128-bit key; crypto-core
+  `AesKeyWrap`). So the CaaS key is a key-encryption key, and each CEK encrypts exactly one message. Key Wrap uses
+  no nonce, so the long-lived key never meets AES-GCM's limit on random nonces.
+- **Segments.** Segment 2 is the wrapped CEK (40 bytes). Segments 3 to 5 are the IV (12 bytes), the ciphertext and
+  the tag (16 bytes). They are split from `AesGcm`'s `nonce ‖ ciphertext ‖ tag`, and joined again before
+  decrypting. The library still picks every nonce; CaaS only rearranges bytes.
+- **Header.** The protected header is exactly `{"alg","enc","kid","typ"}`, in that order, and nothing else.
+  - `typ` names the kind of token (RFC 8725 §3.11): `caas-ciphertext` from `encrypt`, `caas-dek` from `datakey`.
+  - Each endpoint accepts only its own `typ`, so a data key can't be fed to `decrypt`, or the other way round.
+  - There is no version member: `alg`, `enc` and `typ` already pin the format, and a new format would get a new
+    `typ`.
+- **Associated data.** The associated data is ASCII(segment 1), as RFC 7516 §5.1 says. With caller AAD it is
+  ASCII(segment 1 ‖ '.' ‖ BASE64URL(caller AAD)), the RFC's rule for the JSON serialization's `aad` member. CaaS
+  never stores the caller's AAD; the caller supplies it again to decrypt. An empty AAD counts as none.
+- **Decrypt checks, in this order:**
+  1. the size cap;
+  2. exactly five segments;
+  3. strict base64url, without padding;
+  4. segment sizes (40-byte wrapped CEK, 12-byte IV, 16-byte tag);
+  5. the header exactly as CaaS writes it;
+  6. `typ` matches the endpoint;
+  7. the key found by `kid` and owned by the caller. Otherwise the answer is the same 404 as for an unknown alias,
+     so other applications' aliases can't be probed;
+  8. the key's usage;
+  9. its status allows decrypt (§5.3);
+  10. `alg` and `enc` equal what the key's profile produces;
+  11. unwrap the CEK;
+  12. GCM decrypt.
+
+  An unwrap failure and a tag failure give the same `DECRYPTION_FAILED`. The CEK and the unwrapped key material are
+  zeroed after use. The header never configures decryption: the algorithms come from the key's stored profile.
+- **Never accepted:** `zip`, `crit`, `jku`, `jwk`, `x5u`, `x5c`, `x5t`, `epk`, `apu`, `apv`, `p2s`, `p2c`, `iv`,
+  `tag` or any other member, and any asymmetric, PBES2 or `dir` algorithm.
+- **Data keys.** An encrypted data key from `datakey` is the same JWE, with `typ` `caas-dek`, under the Wrap/Unwrap
+  key. Its plaintext is the data key.
+- **Rotation** works through `kid`: an old token names its old key, which keeps decrypting until its own expiry
+  (§5.3).
+- **In Java**, a JWE is `record CaasJwe(String protectedHeader, String encryptedKey, String iv, String ciphertext,
+  String tag)`, with `compact()` and `parse(String)` **(decided)**.
+
+**Signatures** use JWS Compact Serialization with a detached payload (RFC 7515 Appendix F):
+
+```
+BASE64URL(protected header) .. BASE64URL(HMAC)
+eyJhbGciOiJIUzI1NiIsImtpZCI6IjIwMjYxMjA5MTcxMDUwODQ3IiwidHlwIjoiY2Fhcy1zaWcifQ..<tag>
+header decoded: {"alg":"HS256","kid":"20261209171050847","typ":"caas-sig"}
+```
+
+The HMAC covers ASCII(segment 1 ‖ '.' ‖ BASE64URL(message)), so it binds `kid` and `alg`. `verify` takes the
+message and the token.
+
+**Decode view.** `POST /api/v1/crypto/decode` shows a JWE's parts without using any key, because nothing in a token
+is secret: `{"decoded":[<header>,"hex:<wrapped CEK>","hex:<iv>","hex:<ciphertext>","hex:<tag>"]}`.
+
+**Proof that the tokens are standard.** A test decrypts a CaaS JWE and verifies a CaaS JWS with Nimbus JOSE+JWT
+(test scope only), given the key.
 
 ### 5.5 REST API **(decided: the operations; call: paths and shapes)**
 
@@ -244,15 +288,16 @@ caller; another application's alias answers 404, so its existence isn't leaked.
 
 | Method and path | Body | Result |
 |-----------------|------|--------|
-| `POST /api/v1/crypto/encrypt` | `keyAlias`, `plaintext`, `aad?` | `keyAlias`, `ciphertext` (token) |
+| `POST /api/v1/crypto/encrypt` | `keyAlias`, `plaintext`, `aad?` | `keyAlias`, `ciphertext` (JWE, §5.4) |
 | `POST /api/v1/crypto/decrypt` | `ciphertext`, `aad?` | `keyAlias`, `plaintext` |
 | `POST /api/v1/crypto/reencrypt` | `ciphertext`, `aad?`, `targetKeyAlias?` | `keyAlias`, `ciphertext` |
-| `POST /api/v1/crypto/sign` | `keyAlias`, `message` | `keyAlias`, `signature` (token) |
+| `POST /api/v1/crypto/sign` | `keyAlias`, `message` | `keyAlias`, `signature` (detached JWS) |
 | `POST /api/v1/crypto/verify` | `message`, `signature` | `keyAlias`, `valid` (a mismatch is `valid: false`, not an error) |
-| `POST /api/v1/crypto/datakey` | `keyAlias` (an `AES256-KW` key), `keyBits` (128 or 256; default 256) | `keyAlias`, `plaintextKey`, `encryptedKey` (token) |
+| `POST /api/v1/crypto/datakey` | `keyAlias` (an `AES256-KW` key), `keyBits` (128 or 256; default 256) | `keyAlias`, `plaintextKey`, `encryptedKey` (JWE, `typ` caas-dek) |
 | `POST /api/v1/crypto/datakey/decrypt` | `encryptedKey` | `keyAlias`, `plaintextKey` |
 | `POST /api/v1/crypto/datakey/rewrap` | `encryptedKey`, `targetKeyAlias?` | `keyAlias`, `encryptedKey` |
 | `POST /api/v1/crypto/hash` | `algorithm`, `data` | `algorithm`, `digest` (hex) |
+| `POST /api/v1/crypto/decode` | `token` (a JWE) | `decoded`: its five parts; no key is used |
 | `GET /api/v1/keys` and `GET /api/v1/keys/{alias}` | | the caller's own keys, including status and `rotatedTo`, so a service can find its new alias |
 
 **Admin API**, used by the console and authenticated with the admin API key:
@@ -299,8 +344,9 @@ caller; another application's alias answers 404, so its existence isn't leaked.
 
 ### 5.8 Database **(decided: Postgres; details are calls)**
 
-- `docker-compose.yml` at the root runs `postgres:19`, matching `learning-totp`, on host port **5434**. That
-  avoids `learning-totp`'s 5433. Dev database, user and password are all `caas`.
+- `docker-compose.yml` at the root runs `postgres:19`, matching `learning-totp`, on host port **5437**. Other
+  projects on the dev machine already use 5432 to 5436 (5434 was the first choice, but another project's running
+  container holds it). Dev database, user and password are all `caas`.
 - Flyway migrations live in `caas-server`. Two tables: `application` and `crypto_key`. Columns follow §5.2,
   using `timestamptz` and `bytea` for wrapped material, with a check constraint on `environment` and
   self-references for `rotated_from` and `rotated_to`.
@@ -362,7 +408,8 @@ Messages never include plaintext or key material.
   - the full success story from §2: rotation, then grace, then the clock moved past expiry; `reencrypt` and
     `rewrap` along a chain;
   - concurrent rotation;
-  - an assertion that no response contains key material.
+  - an assertion that no response contains key material;
+  - a standard JOSE library (Nimbus JOSE+JWT, test scope) decrypting a CaaS JWE and verifying a CaaS JWS.
 - **caas-console:** controller tests against a stubbed server client. They render both tabs, the table, the
   forms and the rotate confirmation, and show a server problem as a flash message.
 
@@ -374,6 +421,8 @@ Messages never include plaintext or key material.
   - what CaaS is;
   - an architecture diagram (Mermaid, like the rest of the README);
   - the API table;
+  - the token formats (§5.4): an example JWE with its decoded view, the decrypt check order, why Key Wrap plus a
+    fresh CEK per token, the detached JWS, and rotation through `kid`;
   - rotation and grace, with the "re-encrypt before expiry" warning and the master-key warning;
   - how to run it.
 - Update the Quick start (the tour command, test counts) and the Project structure tree.
