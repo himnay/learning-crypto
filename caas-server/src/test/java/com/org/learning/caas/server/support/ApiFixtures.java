@@ -50,6 +50,24 @@ public class ApiFixtures {
         return new App(UUID.fromString(JsonPath.read(body, "$.id")), JsonPath.read(body, "$.apiKey"));
     }
 
+    /** Creates a key through the admin API and returns its alias. */
+    public String createKey(UUID appId, String profile, String environment, int validityYears) throws Exception {
+        String body = post("/api/v1/admin/apps/" + appId + "/keys", IntegrationTest.ADMIN_KEY,
+                        json("{'profile':'%s','environment':'%s','validityYears':%d}"
+                                .formatted(profile, environment, validityYears)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.alias");
+    }
+
+    /** Rotates a key through the admin API and returns the new alias. */
+    public String rotate(String alias) throws Exception {
+        String body = post("/api/v1/admin/keys/" + alias + "/rotate", IntegrationTest.ADMIN_KEY, "{}")
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.alias");
+    }
+
     private static MockHttpServletRequestBuilder withKey(MockHttpServletRequestBuilder request, String apiKey) {
         return apiKey == null ? request : request.header(ApiKeyInterceptor.HEADER, apiKey);
     }

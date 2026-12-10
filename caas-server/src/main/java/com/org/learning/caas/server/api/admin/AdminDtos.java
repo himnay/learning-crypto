@@ -18,6 +18,12 @@ public final class AdminDtos {
     public record RegisterApplicationRequest(String name, String owner, String description) {
     }
 
+    public record CreateKeyRequest(String profile, String environment, Integer validityYears, String description) {
+    }
+
+    public record RotateKeyRequest(Integer validityYears) {
+    }
+
     public record ApplicationResponse(UUID id, String name, String owner, String description, String apiKeyPrefix,
             KeyCounts keyCounts, Instant createdAt) {
 
