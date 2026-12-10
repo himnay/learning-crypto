@@ -20,6 +20,7 @@
     <modules>
         <module>crypto-core</module>
         <module>caas-server</module>
+        <module>caas-console</module>
     </modules>
 
     <properties>

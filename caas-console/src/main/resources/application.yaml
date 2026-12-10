@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: caas-console
+
+# The console is for operators on this machine: it listens on loopback only.
+server:
+  port: 8081
+  address: 127.0.0.1
+
+caas:
+  console:
+    server-base-url: ${CAAS_SERVER_URL:http://localhost:8080}
+    # Required. Without it the console refuses to start.
+    admin-api-key: ${CAAS_ADMIN_API_KEY:}
