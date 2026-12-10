@@ -83,7 +83,8 @@ class ApplicationsPagesTest extends ConsolePageTest {
         mvc.perform(get("/apps/" + APP + "/details")).andExpect(status().isOk()).andExpect(content().string(allOf(
                 containsString("payments-service"), containsString("team-payments"), containsString("caas_Ab3dE9x…"),
                 containsString("09 DEC 2026"), containsString("Rotation due"),
-                containsString("http://caas.test/swagger-ui.html"), containsString("http://caas.test/api/v1/crypto/encrypt"),
+                containsString("http://caas.test/swagger-ui.html"),
+                containsString("http://caas.test/api/v1/crypto/encrypt"),
                 containsString("href=\"/apps/" + APP + "/keys\""), not(containsString("console-admin-secret")))));
         mvc.perform(get("/apps/" + APP)).andExpect(redirectedUrl("/apps/" + APP + "/details"));
     }

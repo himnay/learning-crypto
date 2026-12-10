@@ -21,5 +21,10 @@
     <a th:href="@{/apps/{id}/keys(id=${app.id})}" th:classappend="${active == 'keys'} ? 'active'">Key inventory</a>
 </nav>
 
+<th:block th:fragment="flash">
+    <div class="alert success" role="status" th:if="${message}" th:text="${message}">Done.</div>
+    <div class="alert error" role="alert" th:if="${error}" th:text="${error}">The CaaS server refused it.</div>
+</th:block>
+
 </body>
 </html>

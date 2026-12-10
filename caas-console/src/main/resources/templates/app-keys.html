@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(|Key inventory · ${app.name}|)}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <div class="page-title">
+        <div>
+            <h1 th:text="${app.name}">payments-service</h1>
+            <p class="subtitle" th:text="${app.owner}">team-payments</p>
+        </div>
+    </div>
+
+    <nav th:replace="~{layout :: tabs(${app}, 'keys')}"></nav>
+
+    <div th:replace="~{layout :: flash}"></div>
+
+    <div class="toolbar">
+        <h2>Key inventory</h2>
+        <div class="toolbar-actions">
+            <details class="filters" th:open="${filtering}">
+                <summary class="button">Filters ▾</summary>
+                <form class="filter-form" method="get" th:action="@{/apps/{id}/keys(id=${app.id})}">
+                    <label>Environment
+                        <select name="environment">
+                            <option value="">All</option>
+                            <option th:each="e : ${environments}" th:value="${e}" th:text="${e}"
+                                    th:selected="${e == selectedEnvironment}">PROD</option>
+                        </select>
+                    </label>
+                    <label>Status
+                        <select name="status">
+                            <option value="">All</option>
+                            <option th:each="s : ${statuses}" th:value="${s}"
+                                    th:text="${#strings.capitalize(#strings.toLowerCase(s))}"
+                                    th:selected="${s == selectedStatus}">Active</option>
+                        </select>
+                    </label>
+                    <label>Profile
+                        <select name="profile">
+                            <option value="">All</option>
+                            <option th:each="p : ${profiles}" th:value="${p}" th:text="${p}"
+                                    th:selected="${p == selectedProfile}">JWE-A256KW</option>
+                        </select>
+                    </label>
+                    <div class="actions">
+                        <button class="button primary" type="submit">Apply</button>
+                        <a th:href="@{/apps/{id}/keys(id=${app.id})}">Clear</a>
+                    </div>
+                </form>
+            </details>
+            <a class="button primary" th:href="@{/apps/{id}/keys/new(id=${app.id})}">Request new key</a>
+        </div>
+    </div>
+
+    <p class="card empty" th:if="${#lists.isEmpty(keys)}"
+       th:text="${filtering} ? 'No keys match these filters.' : 'No keys yet. Request one to start calling CaaS.'">
+        No keys yet.</p>
+
+    <table class="grid" th:unless="${#lists.isEmpty(keys)}">
+        <thead>
+        <tr>
+            <th>Key alias</th>
+            <th>Key format</th>
+            <th>Status</th>
+            <th>Key usage</th>
+            <th>Key profile</th>
+            <th>Effective date</th>
+            <th>Expiry date</th>
+            <th>Environment</th>
+            <th>Updated at</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="key : ${keys}">
+            <td><a class="alias" th:href="@{/apps/{id}/keys/{alias}(id=${app.id},alias=${key.alias})}"
+                   th:text="${key.alias}">20261209171050847</a></td>
+            <td th:text="${key.format}">AES 256</td>
+            <td>
+                <span class="badge status" th:classappend="|status-${#strings.toLowerCase(key.status)}|"
+                      th:text="${@labels.status(key)}">Active</span>
+                <span class="badge warning" th:if="${key.rotationDue}">Rotation due</span>
+            </td>
+            <td th:text="${@labels.usage(key.usage)}">Encrypt, Decrypt</td>
+            <td th:text="${key.profile}">JWE-A256KW</td>
+            <td th:text="${@dates.day(key.effectiveAt)}">09 DEC 2026</td>
+            <td th:text="${@dates.day(key.expiresAt)}">09 DEC 2028</td>
+            <td th:text="${key.environment}">PROD</td>
+            <td th:text="${@dates.day(key.updatedAt)}">09 DEC 2026</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

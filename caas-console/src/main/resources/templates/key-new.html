@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(|Request new key · ${app.name}|)}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <div class="page-title">
+        <div>
+            <h1>Request new key</h1>
+            <p class="subtitle">For <a th:href="@{/apps/{id}/keys(id=${app.id})}" th:text="${app.name}">payments-service</a>.
+                The key never leaves CaaS: services use it by its alias.</p>
+        </div>
+    </div>
+
+    <form class="card form" method="post" th:action="@{/apps/{id}/keys(id=${app.id})}" th:object="${form}">
+        <div class="alert error" role="alert" th:if="${serverError}" th:text="${serverError}">The server refused it.</div>
+
+        <label for="profile">Key profile</label>
+        <select th:field="*{profile}">
+            <option value="">Select a profile</option>
+            <option th:each="p : ${profiles}" th:value="${p}" th:text="${p}">JWE-A256KW</option>
+        </select>
+        <p class="hint">JWE profiles encrypt and decrypt, HMAC profiles sign and verify, and AES256-KW wraps and
+            unwraps data keys.</p>
+        <div class="field-error" th:if="${#fields.hasErrors('profile')}" th:errors="*{profile}">Choose a profile</div>
+
+        <label for="environment">Environment</label>
+        <select th:field="*{environment}">
+            <option value="">Select an environment</option>
+            <option th:each="e : ${environments}" th:value="${e}" th:text="${e}">DEV</option>
+        </select>
+        <div class="field-error" th:if="${#fields.hasErrors('environment')}" th:errors="*{environment}">
+            Choose an environment</div>
+
+        <label for="validityYears">Validity</label>
+        <select th:field="*{validityYears}">
+            <option th:each="y : ${validities}" th:value="${y}" th:text="${y == 1} ? '1 year' : |${y} years|">1 year</option>
+        </select>
+        <div class="field-error" th:if="${#fields.hasErrors('validityYears')}" th:errors="*{validityYears}">
+            Choose a validity</div>
+
+        <label for="description">Description <span class="optional">(optional)</span></label>
+        <input type="text" th:field="*{description}" maxlength="200" placeholder="what the key protects">
+
+        <div class="actions">
+            <button class="button primary" type="submit">Create key</button>
+            <a class="button" th:href="@{/apps/{id}/keys(id=${app.id})}">Cancel</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

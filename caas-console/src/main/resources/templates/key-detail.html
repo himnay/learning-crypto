@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(${key.alias})}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <div class="page-title">
+        <div>
+            <h1 class="alias-title" th:text="${key.alias}">20261209171050847</h1>
+            <p class="subtitle" th:text="|${app.name} · ${key.profile} · ${key.environment}|">payments-service</p>
+        </div>
+        <div class="actions top">
+            <a class="button primary" th:if="${key.status == 'ACTIVE'}"
+               th:href="@{/apps/{id}/keys/{alias}/rotate(id=${app.id},alias=${key.alias})}">Rotate key</a>
+            <form method="post" th:unless="${key.status == 'DISABLED'}"
+                  th:action="@{/apps/{id}/keys/{alias}/disable(id=${app.id},alias=${key.alias})}">
+                <button class="button danger" type="submit">Disable</button>
+            </form>
+            <form method="post" th:if="${key.status == 'DISABLED'}"
+                  th:action="@{/apps/{id}/keys/{alias}/enable(id=${app.id},alias=${key.alias})}">
+                <button class="button" type="submit">Enable</button>
+            </form>
+        </div>
+    </div>
+
+    <nav th:replace="~{layout :: tabs(${app}, 'keys')}"></nav>
+
+    <div th:replace="~{layout :: flash}"></div>
+
+    <div class="alert warning" th:if="${key.status == 'GRACE'}">
+        Rotated to <a class="alias" th:href="@{/apps/{id}/keys/{alias}(id=${app.id},alias=${key.rotatedTo})}"
+                      th:text="${key.rotatedTo}">20261209171050847</a>
+        on <span th:text="${@dates.day(key.rotatedAt)}">09 DEC 2026</span>.
+        <span th:text="|This alias ${@labels.graceUse(key)} only until ${@dates.day(key.expiresAt)} (${@dates.daysLeft(key.expiresAt)}). ${@labels.remedy(key)} before then.|">
+            This alias decrypts only until its expiry.</span>
+    </div>
+    <div class="alert warning" th:if="${key.status == 'ACTIVE' and key.rotationDue}"
+         th:text="|Rotation due: ${@dates.daysLeft(key.expiresAt)} left before this key expires on ${@dates.day(key.expiresAt)}.|">
+        Rotation due.</div>
+    <div class="alert error" th:if="${key.status == 'EXPIRED'}"
+         th:text="|Expired on ${@dates.day(key.expiresAt)}. It refuses every operation, for good: data still under it can't be read again.|">
+        Expired.</div>
+    <div class="alert error" th:if="${key.status == 'DISABLED'}">Disabled. It refuses every operation until it is
+        enabled.</div>
+
+    <section class="card">
+        <h2>Key</h2>
+        <dl class="fields">
+            <dt>Key alias</dt>
+            <dd><code th:text="${key.alias}">20261209171050847</code></dd>
+            <dt>Application</dt>
+            <dd><a th:href="@{/apps/{id}/details(id=${app.id})}" th:text="${app.name}">payments-service</a></dd>
+            <dt>Status</dt>
+            <dd>
+                <span class="badge status" th:classappend="|status-${#strings.toLowerCase(key.status)}|"
+                      th:text="${key.status}">ACTIVE</span>
+                <span class="badge warning" th:if="${key.rotationDue}">Rotation due</span>
+            </dd>
+            <dt>Key profile</dt>
+            <dd th:text="${key.profile}">JWE-A256KW</dd>
+            <dt>Key format</dt>
+            <dd th:text="${key.format}">AES 256</dd>
+            <dt>Key usage</dt>
+            <dd th:text="${@labels.usage(key.usage)}">Encrypt, Decrypt</dd>
+            <dt>Environment</dt>
+            <dd th:text="${key.environment}">PROD</dd>
+            <dt>Description</dt>
+            <dd th:text="${key.description} ?: '—'">Card numbers</dd>
+            <dt>Effective date</dt>
+            <dd th:text="${@dates.day(key.effectiveAt)}">09 DEC 2026</dd>
+            <dt>Expiry date</dt>
+            <dd><span th:text="${@dates.day(key.expiresAt)}">09 DEC 2028</span>
+                <span class="muted" th:text="|(${@dates.daysLeft(key.expiresAt)})|">(730 days)</span></dd>
+            <dt>Validity</dt>
+            <dd th:text="${key.validityYears == 1} ? '1 year' : |${key.validityYears} years|">2 years</dd>
+            <dt>Rotated from</dt>
+            <dd><a class="alias" th:if="${key.rotatedFrom}" th:text="${key.rotatedFrom}"
+                   th:href="@{/apps/{id}/keys/{alias}(id=${app.id},alias=${key.rotatedFrom})}">20250115093011422</a>
+                <span th:unless="${key.rotatedFrom}">—</span></dd>
+            <dt>Rotated to</dt>
+            <dd><a class="alias" th:if="${key.rotatedTo}" th:text="${key.rotatedTo}"
+                   th:href="@{/apps/{id}/keys/{alias}(id=${app.id},alias=${key.rotatedTo})}">20261209171050847</a>
+                <span th:unless="${key.rotatedTo}">—</span></dd>
+            <dt>Rotated at</dt>
+            <dd th:text="${@dates.day(key.rotatedAt)}">—</dd>
+            <dt>Created</dt>
+            <dd th:text="${@dates.day(key.createdAt)}">09 DEC 2026</dd>
+            <dt>Updated at</dt>
+            <dd th:text="${@dates.day(key.updatedAt)}">09 DEC 2026</dd>
+        </dl>
+    </section>
+</main>
+</body>
+</html>

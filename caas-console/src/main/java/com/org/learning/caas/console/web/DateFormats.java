@@ -29,4 +29,16 @@ public class DateFormats {
     public long daysUntil(Instant instant) {
         return ChronoUnit.DAYS.between(clock.instant(), instant);
     }
+
+    /** Time left before {@code expiry}: {@code 36 days}, {@code 1 day}, {@code less than a day} or {@code expired}. */
+    public String daysLeft(Instant expiry) {
+        if (!expiry.isAfter(clock.instant())) {
+            return "expired";
+        }
+        long days = daysUntil(expiry);
+        if (days == 0) {
+            return "less than a day";
+        }
+        return days == 1 ? "1 day" : days + " days";
+    }
 }

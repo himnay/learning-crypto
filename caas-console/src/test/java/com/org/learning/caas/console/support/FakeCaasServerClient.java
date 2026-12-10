@@ -21,8 +21,9 @@ import com.org.learning.caas.console.client.model.RegisteredApp;
 
 /**
  * An in-memory CaaS server for page tests. Every call is recorded in {@link #calls} as {@code name|arg|arg...}
- * (each argument through {@code String.valueOf}). {@link #failNext} is thrown by the next call and then cleared;
- * {@link #unavailable} makes every call fail as if the server were down.
+ * (each argument through {@code String.valueOf}). {@link #failNext} is thrown, then cleared, by the next call that
+ * changes something (register, create, rotate, disable, enable), the way the server refuses an action; reads still
+ * answer. {@link #unavailable} makes every call fail as if the server were down.
  */
 public final class FakeCaasServerClient implements CaasServerClient {
 
@@ -87,7 +88,7 @@ public final class FakeCaasServerClient implements CaasServerClient {
 
     @Override
     public RegisteredApp registerApplication(String name, String owner, String description) {
-        called("registerApplication", name, owner, description);
+        changing("registerApplication", name, owner, description);
         UUID id = UUID.randomUUID();
         String prefix = NEW_API_KEY.substring(0, 12);
         apps.put(id, new AppSummary(id, name, owner, description, prefix, new KeyCounts(0, 0, 0, 0, 0), NOW));
@@ -116,17 +117,18 @@ public final class FakeCaasServerClient implements CaasServerClient {
 
     @Override
     public KeyView createKey(UUID appId, String profile, String environment, int validityYears, String description) {
-        called("createKey", appId, profile, environment, validityYears, description);
+        changing("createKey", appId, profile, environment, validityYears, description);
         requireApp(appId);
         KeyView key = new KeyView(CREATED_ALIAS, appId, profile, formatOf(profile), usageOf(profile), "ACTIVE", false,
-                environment, description, NOW, plusYears(NOW, validityYears), validityYears, null, null, null, NOW, NOW);
+                environment, description, NOW, plusYears(NOW, validityYears), validityYears, null, null, null, NOW,
+                NOW);
         keys.put(key.alias(), key);
         return key;
     }
 
     @Override
     public KeyView rotateKey(String alias, int validityYears) {
-        called("rotateKey", alias, validityYears);
+        changing("rotateKey", alias, validityYears);
         KeyView old = requireKey(alias);
         KeyView fresh = new KeyView(ROTATED_ALIAS, old.applicationId(), old.profile(), old.format(), old.usage(),
                 "ACTIVE", false, old.environment(), old.description(), NOW, plusYears(NOW, validityYears),
@@ -140,13 +142,13 @@ public final class FakeCaasServerClient implements CaasServerClient {
 
     @Override
     public KeyView disableKey(String alias) {
-        called("disableKey", alias);
+        changing("disableKey", alias);
         return withStatus(requireKey(alias), "DISABLED");
     }
 
     @Override
     public KeyView enableKey(String alias) {
-        called("enableKey", alias);
+        changing("enableKey", alias);
         KeyView key = requireKey(alias);
         return withStatus(key, key.rotatedTo() == null ? "ACTIVE" : "GRACE");
     }
@@ -161,6 +163,10 @@ public final class FakeCaasServerClient implements CaasServerClient {
             throw new CaasServerUnavailableException("the CaaS server can't be reached: connection refused",
                     new ConnectException("connection refused"));
         }
+    }
+
+    private void changing(String name, Object... args) {
+        called(name, args);
         if (failNext != null) {
             RuntimeException failure = failNext;
             failNext = null;
@@ -185,8 +191,8 @@ public final class FakeCaasServerClient implements CaasServerClient {
     }
 
     private KeyView withStatus(KeyView key, String status) {
-        KeyView changed = new KeyView(key.alias(), key.applicationId(), key.profile(), key.format(), key.usage(), status,
-                key.rotationDue(), key.environment(), key.description(), key.effectiveAt(), key.expiresAt(),
+        KeyView changed = new KeyView(key.alias(), key.applicationId(), key.profile(), key.format(), key.usage(),
+                status, key.rotationDue(), key.environment(), key.description(), key.effectiveAt(), key.expiresAt(),
                 key.validityYears(), key.rotatedFrom(), key.rotatedTo(), key.rotatedAt(), key.createdAt(), NOW);
         keys.put(key.alias(), changed);
         return changed;

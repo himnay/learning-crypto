@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head(|Rotate ${key.alias}|)}"></head>
+<body>
+<header th:replace="~{layout :: header}"></header>
+<main>
+    <div class="page-title">
+        <div>
+            <h1 th:text="|Rotate key ${key.alias}|">Rotate key</h1>
+            <p class="subtitle" th:text="|${app.name} · ${key.profile} · ${key.environment}|">payments-service</p>
+        </div>
+    </div>
+
+    <form class="card form" method="post"
+          th:action="@{/apps/{id}/keys/{alias}/rotate(id=${app.id},alias=${key.alias})}">
+        <div class="alert warning" role="alert"
+             th:text="|A new alias becomes Active. This alias ${@labels.graceUse(key)} only until ${@dates.day(key.expiresAt)}. ${@labels.remedy(key)} before then.|">
+            A new alias becomes Active.</div>
+
+        <label for="validityYears">Validity of the new key</label>
+        <select id="validityYears" name="validityYears">
+            <option th:each="y : ${validities}" th:value="${y}" th:selected="${y == key.validityYears}"
+                    th:text="${y == 1} ? '1 year' : |${y} years|">2 years</option>
+        </select>
+
+        <div class="actions">
+            <button class="button primary" type="submit">Rotate key</button>
+            <a class="button" th:href="@{/apps/{id}/keys/{alias}(id=${app.id},alias=${key.alias})}">Cancel</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>
