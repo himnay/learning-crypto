@@ -73,6 +73,8 @@ Tests check all of them against the official test vectors.
 10. 🗝️ [Keys and keystores](#keys)
     - 10.1 [Where should a key come from?](#key-sources)
     - 10.2 [How do I store a secret key in Java?](#key-storage)
+    - 10.3 [How can a ciphertext carry everything needed to decrypt it?](#self-describing-ciphertext)
+    - 10.4 [How do Vault, Google Cloud KMS, Tink and AWS KMS do it?](#vendor-ciphertexts)
 11. 💥 [Attack demo index](#attacks)
 12. 🧪 [Testing and test vectors](#testing)
 13. 📁 [Project structure](#project-structure)
@@ -1629,6 +1631,148 @@ sequenceDiagram
     Note over App,KMS: Rotating the KEK re-wraps data keys and never touches the ciphertext
 ```
 
+<a id="self-describing-ciphertext"></a>
+### <span style="color:hsl(300,70%,60%)">10.3 How can a ciphertext carry everything needed to decrypt it?</span>
+
+- ***Write the key's ID into the ciphertext, and keep old keys able to decrypt.*** The caller stores one opaque string and never tracks keys. On decrypt, the service reads which key made the string and uses that key. So a key rotation never breaks old data: the new key encrypts, and the old one keeps decrypting until the data has moved on.
+- ***JWE ([RFC 7516](https://www.rfc-editor.org/rfc/rfc7516)) is the standard shape for such a string.*** Its compact form is five base64url parts joined by dots:
+
+  ```text
+  BASE64URL(protected header) . BASE64URL(encrypted key) . BASE64URL(IV) . BASE64URL(ciphertext) . BASE64URL(tag)
+  ```
+
+- ***The design below gives every message its own random data key***, the content encryption key (CEK). The message is encrypted with AES-256-GCM under the CEK, and the CEK is wrapped with AES Key Wrap under a long-lived key named by `kid`. In JWE terms that's `alg: A256KW` with `enc: A256GCM` ([RFC 7518](https://www.rfc-editor.org/rfc/rfc7518)). It's also the token format planned for this repo's crypto-as-a-service app.
+- ***A real token***, made by the snippet below with a throwaway key, encrypting the 17-byte message `order 42: 3 books`:
+
+  ```text
+  eyJhbGciOiJBMjU2S1ciLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiMjAyNjEyMTAxNTEyMDAzNDUiLCJ0eXAiOiJjYWFzLWNpcGhlcnRleHQifQ.96bRgZVVZi6lTnBTGEicTAOp9pw5mto55gyEeTuMm0RmJ9ootKJ9qg.lpoYlRXu7gVoOuTo.Dd7MmrudpfzWSHEl9PoOLFo.TOnz2Q-kJq8ttS8ChdhQKQ
+  ```
+
+  The same token decoded part by part. None of it is secret: without the key named by `kid`, nothing here opens.
+
+  ```json
+  {
+    "decoded": [
+      { "alg": "A256KW", "enc": "A256GCM", "kid": "20261210151200345", "typ": "caas-ciphertext" },
+      "hex:f7a6d1819555662ea54e705318489c4c03a9f69c399ada39e60c84793b8c9b446627da28b4a27daa",
+      "hex:969a189515eeee05683ae4e8",
+      "hex:0ddecc9abb9da5fcd6487125f4fa0e2c5a",
+      "hex:4ce9f3d90fa426af2db52f0285d85029"
+    ]
+  }
+  ```
+
+| # | Part | What it holds | Made by | Size |
+|---|---|---|---|---|
+| ① | Protected header | `alg`, `enc`, `kid` and `typ`: public, but authenticated | JSON, then base64url | 110 characters here |
+| ② | Encrypted key | the fresh 256-bit CEK, wrapped by the key named in `kid` | AES Key Wrap, `AesKeyWrap` ([§9.11](#key-wrap)) | 40 bytes |
+| ③ | IV | the GCM nonce | random, picked inside `AesGcm` | 12 bytes |
+| ④ | Ciphertext | the message | AES-256-GCM under the CEK | as long as the message |
+| ⑤ | Tag | proof that ①, ③ and ④ are unchanged | AES-256-GCM, with the text of ① as associated data | 16 bytes |
+
+The token as a concept map, drawn with [graphify](https://github.com/Graphify-Labs/graphify) from a one-page description of the format. The colours are the groups graphify found, a bigger circle has more links, and a dashed line is a link graphify inferred rather than read in the text:
+
+![Concept map of a JWE token: the five parts, the keys and the algorithms that make each part](images/diagrams/jwe-token-graph.svg)
+
+How the five parts are made:
+
+```mermaid
+flowchart LR
+    hdr["header JSON<br/>alg · enc · kid · typ"] -->|"base64url"| p1["① protected header"]
+    cek(["fresh 256-bit CEK<br/>one message only"]) --> kw["AES Key Wrap"]
+    kek[("long-lived key<br/>named by kid")] --> kw
+    kw --> p2["② encrypted key"]
+    cek --> gcm["AES-256-GCM"]
+    msg["plaintext"] --> gcm
+    p1 -->|"text of ① as<br/>associated data"| gcm
+    gcm --> p3["③ IV"]
+    gcm --> p4["④ ciphertext"]
+    gcm --> p5["⑤ tag"]
+```
+
+How a token is opened, before and after a rotation:
+
+```mermaid
+sequenceDiagram
+    participant C as Caller
+    participant S as Crypto service
+    participant K as Key store
+    C->>S: decrypt(token)
+    S->>S: 5 parts, strict base64url, part sizes 40, 12 and 16 bytes
+    S->>S: header has exactly alg, enc, kid and typ, and typ is caas-ciphertext
+    S->>K: key named by kid
+    K-->>S: the key, rotated or not, as long as it may still decrypt
+    S->>S: the caller owns the key, and alg and enc match its settings
+    S->>S: AES Key Wrap unwrap of ② gives the CEK
+    S->>S: AES-256-GCM opens ④ with ③, ⑤ and the text of ① as associated data
+    S-->>C: plaintext
+    Note over S,K: After a rotation, encrypt writes the new kid. Old tokens keep theirs,<br/>so they still decrypt until the old key retires, and re-encrypting moves them forward.
+```
+
+Building and opening the token with this library's classes. `b64` is `Base64.getUrlEncoder().withoutPadding().encodeToString` and `unb64` is `Base64.getUrlDecoder().decode`:
+
+```java
+byte[] cek = Bytes.random(32);                                                // fresh data key, one message only
+String header = b64(Bytes.utf8("{\"alg\":\"A256KW\",\"enc\":\"A256GCM\",\"kid\":\"" + kid + "\",\"typ\":\"caas-ciphertext\"}"));
+byte[] sealed = new AesGcm(new SecretKeySpec(cek, "AES"))
+        .encrypt(plaintext, header.getBytes(StandardCharsets.US_ASCII));      // nonce ‖ ciphertext ‖ tag
+String token = String.join(".",
+        header,                                                               // ① also the associated data
+        b64(AesKeyWrap.wrap(kek, cek)),                                       // ② CEK wrapped by the key named in kid
+        b64(Arrays.copyOfRange(sealed, 0, 12)),                               // ③ IV
+        b64(Arrays.copyOfRange(sealed, 12, sealed.length - 16)),              // ④ ciphertext
+        b64(Arrays.copyOfRange(sealed, sealed.length - 16, sealed.length)));  // ⑤ tag
+Arrays.fill(cek, (byte) 0);
+
+// Opening it, after the checks in the sequence above
+String[] part = token.split("\\.", -1);
+byte[] dataKey = AesKeyWrap.unwrap(kek, unb64(part[1]));
+byte[] opened = new AesGcm(new SecretKeySpec(dataKey, "AES"))
+        .decrypt(Bytes.concat(unb64(part[2]), unb64(part[3]), unb64(part[4])), part[0].getBytes(StandardCharsets.US_ASCII));
+```
+
+The rules that make the pattern safe:
+
+- ***The header is public, and never trusted.*** Its exact base64url text is the GCM associated data, so changing one byte of it fails the tag. That's also why the token needs no signature: only a holder of the key can produce a valid tag, and a JWS signature adds nothing when one service holds every key.
+- ***The header never chooses the algorithm or the key.*** Load the key by `kid`, take the algorithm from that key's own settings, and refuse a header that disagrees. Accept exactly the four members you write, and refuse `zip`, `crit`, `jku`, `jwk`, `x5u`, `x5c` and anything unknown. Most JWT and JWE breaches came from trusting the header: `alg: none`, attacker keys passed in `jwk` or `jku`, and compression leaks through `zip` ([RFC 8725](https://www.rfc-editor.org/rfc/rfc8725)).
+- ***One CEK per token.*** Each CEK encrypts exactly one message, so a repeated GCM nonce can't hurt, and a leaked CEK exposes only that message.
+- ***Wrap with AES Key Wrap, not GCM.*** Key Wrap uses no nonce, so the long-lived key never meets GCM's limit of about 2^32 messages with random nonces, and the header carries no IV or tag for the wrap. The other standard choice, `A256GCMKW`, would add both.
+- ***Name the token's kind in `typ`.*** RFC 8725 calls this explicit typing: `caas-ciphertext` for messages and `caas-dek` for encrypted data keys. Each operation accepts only its own kind, so one kind can't be replayed as the other.
+- ***Check in a fixed order, and fail the same way.*** An unknown `kid` and another application's `kid` get the same error, so nobody can probe for keys. A failed unwrap and a failed tag also get one generic error, so there's no oracle to learn from.
+- ***Rotation doesn't mean keeping old keys forever.*** The old key decrypts while the data moves to the new one, by decrypting and re-encrypting inside the service, and then it retires. Destroying a key makes everything under it unreadable for good, which is also a way to delete data on purpose (crypto-shredding).
+
+<a id="vendor-ciphertexts"></a>
+### <span style="color:hsl(165,80%,45%)">10.4 How do Vault, Google Cloud KMS, Tink and AWS KMS do it?</span>
+
+- ***Each one stores a key reference in or next to the ciphertext, and keeps old key versions able to decrypt.*** They differ in where the reference sits, whether it's authenticated, and who moves old data to the new key. The details below were checked against each vendor's docs in December 2026.
+
+| Product | What travels with the ciphertext | After a rotation | Moving old data to the new key |
+|---|---|---|---|
+| HashiCorp Vault Transit | A text prefix `vault:v<N>:`, where N is the key version, then base64 of the IV and ciphertext | `rotate` adds a new key to the key ring. Old versions still decrypt, down to `min_decryption_version` | `rewrap` decrypts and re-encrypts with the newest key inside Vault, and "does not reveal the plaintext data" |
+| Google Cloud KMS | An opaque ciphertext. Decrypt takes only the key name, because Cloud KMS "automatically infers the key version" | The new primary version encrypts. Old versions decrypt until they're disabled, scheduled for destruction or destroyed | No re-encrypt call: "You need to re-encrypt the data yourself" |
+| Google Tink | A 5-byte prefix: the version byte `0x01`, then the 4-byte ID of the key in the keyset. Then IV ‖ ciphertext ‖ tag | Add a key and make it primary. Old keys stay in the keyset and still decrypt | Re-encrypt yourself |
+| AWS KMS | An opaque ciphertext blob. KMS finds the key "from metadata that it adds to the symmetric ciphertext blob", so `Decrypt` needs no `KeyId` | New key material under the same key ID and ARN. KMS keeps the old material and picks the right version | `ReEncrypt` decrypts and re-encrypts "entirely within AWS KMS" |
+| AWS Encryption SDK | A message header: algorithm ID, message ID, encryption context, then each encrypted data key with its key provider ID and provider info (the KMS key ARN), closed by a header authentication tag | Every message has its own data key, wrapped by one or more KMS keys | Decrypt and encrypt the message again |
+| Azure Key Vault | Nothing: decrypt needs the key version in its URL, and encrypt returns the versioned key ID (`kid`) | Each version keeps its own `kid` | Store the `kid` next to the ciphertext yourself, for example in a JWE header |
+| JWE, as in [§10.3](#self-describing-ciphertext) | The protected header: `alg`, `enc`, `kid` and `typ`, authenticated as associated data | `kid` still finds the old key | Decrypt and re-encrypt inside the service |
+
+The layouts side by side:
+
+```mermaid
+flowchart LR
+    vn(["HashiCorp Vault Transit"]) --- v1["vault:"] --- v2["v3:"] --- v3["base64 of IV and ciphertext"]
+    tn(["Google Tink"]) --- t1["0x01"] --- t2["key ID, 4 bytes"] --- t3["IV"] --- t4["ciphertext"] --- t5["tag"]
+    an(["AWS Encryption SDK"]) --- a1["header: algorithm, message ID,<br/>encryption context, encrypted data keys"] --- a2["header tag"] --- a3["frames: sequence number,<br/>IV, ciphertext, tag"] --- a4["signature, signing suites only"]
+    jn(["JWE compact"]) --- j1["① header"] --- j2["② encrypted key"] --- j3["③ IV"] --- j4["④ ciphertext"] --- j5["⑤ tag"]
+```
+
+- ***Vault writes the version in plain text***, so anyone can see which key version a ciphertext needs. `min_decryption_version` retires old versions once `rewrap` has moved the data, and `min_encryption_version` stops old versions from encrypting.
+- ***Tink's prefix is only a hint.*** Its wire-format page says the prefixes "are not authenticated and cannot be relied on for security purposes". Tink uses the ID to find candidate keys, and the AEAD tag does the real check. JWE goes one step further and authenticates its whole header. Tink's envelope encryption writes the encrypted DEK's length (4 bytes, big-endian), then the encrypted DEK, then the ciphertext.
+- ***Google Cloud KMS and AWS KMS hide the reference inside an opaque blob.*** You can't read the version, and you don't need to. AWS still recommends passing `KeyId`: the call then fails with `IncorrectKeyException` if the ciphertext came from another key. That's the same "is this my key?" check as JWE's `kid` ownership check.
+- ***Old versions decrypt until you retire them.*** AWS KMS keeps all key material until the KMS key itself is deleted. Google keeps old versions until you disable or destroy them, and warns: "Destroying a key version that is still in use can cause permanent data loss."
+- ***The AWS Encryption SDK is JWE's closest relative:*** a self-describing header (the algorithm, the encryption context as associated data, the wrapped data keys) protected by a header tag, then framed ciphertext, then an optional signature.
+- ***Azure Key Vault leaves the bookkeeping to you:*** keep the versioned `kid` with the ciphertext. That's exactly the job a JWE header does.
+
 <a id="attacks"></a>
 ## <span style="color:hsl(30,80%,55%)">11. 💥 <a name="h-11-attack-demo-index"><img src="images/icons/heading/README/11-attack-demo-index.svg" height="36" align="middle" alt="Attack demo index"></a></span>
 
@@ -1759,7 +1903,7 @@ learning-crypto/
 Standards:
 
 - NIST [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) (SHA-1, SHA-2) · [FIPS 202](https://csrc.nist.gov/pubs/fips/202/final) (SHA-3) · [FIPS 197](https://csrc.nist.gov/pubs/fips/197/final) (AES) · [SP 800-38A](https://csrc.nist.gov/pubs/sp/800/38/a/final) (modes) · [SP 800-38B](https://csrc.nist.gov/pubs/sp/800/38/b/upd1/final) (CMAC) · [SP 800-38C](https://csrc.nist.gov/pubs/sp/800/38/c/upd1/final) (CCM) · [SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final) (GCM) · [SP 800-38E](https://csrc.nist.gov/pubs/sp/800/38/e/final) (XTS) · [SP 800-38F](https://csrc.nist.gov/pubs/sp/800/38/f/final) (key wrap) · [SP 800-131A Rev. 2](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final) (algorithm transitions) · [SP 800-185](https://csrc.nist.gov/pubs/sp/800/185/final) (KMAC) · [SP 800-232](https://csrc.nist.gov/pubs/sp/800/232/final) (Ascon)
-- IETF [RFC 1321](https://www.rfc-editor.org/rfc/rfc1321) (MD5) · [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104) (HMAC) · [RFC 3394](https://www.rfc-editor.org/rfc/rfc3394) (AES key wrap) · [RFC 3713](https://www.rfc-editor.org/rfc/rfc3713) (Camellia) · [RFC 4231](https://www.rfc-editor.org/rfc/rfc4231) (HMAC-SHA-2 vectors) · [RFC 4493](https://www.rfc-editor.org/rfc/rfc4493) (AES-CMAC) · [RFC 5297](https://www.rfc-editor.org/rfc/rfc5297) (AES-SIV) · [RFC 5649](https://www.rfc-editor.org/rfc/rfc5649) (key wrap with padding) · [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869) (HKDF) · [RFC 6229](https://www.rfc-editor.org/rfc/rfc6229) (RC4 vectors) · [RFC 7465](https://www.rfc-editor.org/rfc/rfc7465) (no RC4 in TLS) · [RFC 7693](https://www.rfc-editor.org/rfc/rfc7693) (BLAKE2) · [RFC 7914](https://www.rfc-editor.org/rfc/rfc7914) (scrypt) · [RFC 8018](https://www.rfc-editor.org/rfc/rfc8018) (PBKDF2) · [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439) (ChaCha20-Poly1305) · [RFC 8452](https://www.rfc-editor.org/rfc/rfc8452) (AES-GCM-SIV) · [RFC 8998](https://www.rfc-editor.org/rfc/rfc8998) (SM cipher suites for TLS 1.3) · [RFC 9106](https://www.rfc-editor.org/rfc/rfc9106) (Argon2) · [draft-irtf-cfrg-xchacha-03](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03) (XChaCha20)
+- IETF [RFC 1321](https://www.rfc-editor.org/rfc/rfc1321) (MD5) · [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104) (HMAC) · [RFC 3394](https://www.rfc-editor.org/rfc/rfc3394) (AES key wrap) · [RFC 3713](https://www.rfc-editor.org/rfc/rfc3713) (Camellia) · [RFC 4231](https://www.rfc-editor.org/rfc/rfc4231) (HMAC-SHA-2 vectors) · [RFC 4493](https://www.rfc-editor.org/rfc/rfc4493) (AES-CMAC) · [RFC 5297](https://www.rfc-editor.org/rfc/rfc5297) (AES-SIV) · [RFC 5649](https://www.rfc-editor.org/rfc/rfc5649) (key wrap with padding) · [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869) (HKDF) · [RFC 6229](https://www.rfc-editor.org/rfc/rfc6229) (RC4 vectors) · [RFC 7465](https://www.rfc-editor.org/rfc/rfc7465) (no RC4 in TLS) · [RFC 7516](https://www.rfc-editor.org/rfc/rfc7516) (JWE) · [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518) (JWA: A256KW, A256GCM) · [RFC 7693](https://www.rfc-editor.org/rfc/rfc7693) (BLAKE2) · [RFC 7914](https://www.rfc-editor.org/rfc/rfc7914) (scrypt) · [RFC 8018](https://www.rfc-editor.org/rfc/rfc8018) (PBKDF2) · [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439) (ChaCha20-Poly1305) · [RFC 8452](https://www.rfc-editor.org/rfc/rfc8452) (AES-GCM-SIV) · [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725) (JWT best current practices) · [RFC 8998](https://www.rfc-editor.org/rfc/rfc8998) (SM cipher suites for TLS 1.3) · [RFC 9106](https://www.rfc-editor.org/rfc/rfc9106) (Argon2) · [draft-irtf-cfrg-xchacha-03](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03) (XChaCha20)
 - Other standards, without free links: IEEE Std 1619 (XTS-AES) · GB/T 32905-2016 (SM3) · GB/T 32907-2016 (SM4) · ISO/IEC 10118-3 (RIPEMD-160, SM3)
 - [BLAKE3 specification](https://github.com/BLAKE3-team/BLAKE3-specs) · [PHC string format](https://github.com/P-H-C/phc-string-format/blob/master/phc-sf-spec.md) · [RIPEMD-160](https://homes.esat.kuleuven.be/~bosselae/ripemd160.html) · [Keccak team](https://keccak.team/) · [SipHash paper](https://cr.yp.to/siphash/siphash-20120918.pdf) · [Ascon](https://ascon.isec.tugraz.at/) · [Twofish](https://www.schneier.com/academic/twofish/) · [NaCl secretbox](https://nacl.cr.yp.to/secretbox.html) · [JEP 510: Key Derivation Function API](https://openjdk.org/jeps/510) · [CRC catalogue](https://reveng.sourceforge.io/crc-catalogue/) · [Solidity ABI specification](https://docs.soliditylang.org/en/latest/abi-spec.html) · [Bitcoin wiki: version 1 addresses](https://en.bitcoin.it/wiki/Technical_background_of_version_1_Bitcoin_addresses)
 
@@ -1768,6 +1912,13 @@ Guidance and advisories:
 - [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) · [OWASP Cryptographic Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html)
 - [GitHub: Validating webhook deliveries](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)
 - [Spring Security CVE-2025-22228](https://spring.io/security/cve-2025-22228) · Okta security advisory on AD/LDAP delegated authentication with usernames of 52 or more characters (30 October 2024)
+
+Vendor documentation, checked in December 2026:
+
+- [HashiCorp Vault Transit](https://developer.hashicorp.com/vault/docs/secrets/transit) · [Vault Transit API](https://developer.hashicorp.com/vault/api-docs/secret/transit) · [Tink wire format](https://developers.google.com/tink/wire-format)
+- Google Cloud KMS: [re-encrypting data](https://docs.cloud.google.com/kms/docs/re-encrypt-data) · [key rotation](https://docs.cloud.google.com/kms/docs/key-rotation)
+- AWS: [KMS Decrypt](https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html) · [KMS key rotation](https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html) · [KMS ReEncrypt](https://docs.aws.amazon.com/kms/latest/APIReference/API_ReEncrypt.html) · [Encryption SDK message format](https://docs.aws.amazon.com/encryption-sdk/latest/developer-guide/message-format.html)
+- [Azure Key Vault Decrypt](https://learn.microsoft.com/en-us/rest/api/keyvault/keys/decrypt/decrypt)
 
 Attacks and papers:
 
