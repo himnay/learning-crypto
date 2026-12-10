@@ -1,0 +1,26 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: caas-server
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5437}/${POSTGRES_DB:caas}
+    username: ${POSTGRES_USER:caas}
+    password: ${POSTGRES_PASSWORD:caas}
+  mvc:
+    problemdetails:
+      enabled: true
+
+caas:
+  # Outside the dev profile both secrets must come from the environment; startup fails without them.
+  admin-api-key: ${CAAS_ADMIN_API_KEY:}
+  master-key:
+    keystore-path: ${CAAS_MASTER_KEYSTORE:${user.home}/.caas/master-key.p12}
+    keystore-password: ${CAAS_MASTER_KEYSTORE_PASSWORD:}
+    alias: caas-master
+    create-if-missing: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

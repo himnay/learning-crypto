@@ -1,0 +1,22 @@
+# Postgres for running caas-server locally (tests start their own container with Testcontainers).
+# Host port 5437, because other projects on this machine already use 5432 to 5436.
+services:
+  postgres:
+    image: postgres:19
+    container_name: caas-postgres
+    environment:
+      POSTGRES_DB: caas
+      POSTGRES_USER: caas
+      POSTGRES_PASSWORD: caas
+    ports:
+      - "5437:5432"
+    volumes:
+      - caas-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caas -d caas"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  caas-postgres-data:

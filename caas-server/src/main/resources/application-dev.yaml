@@ -1,0 +1,6 @@
+# Local development only: fixed secrets, and a master-key file created on first start.
+caas:
+  admin-api-key: dev-admin-key
+  master-key:
+    keystore-password: dev-master-password
+    create-if-missing: true

@@ -19,6 +19,7 @@
          modules, through its public BOM, which each of them imports in its own pom. -->
     <modules>
         <module>crypto-core</module>
+        <module>caas-server</module>
     </modules>
 
     <properties>
