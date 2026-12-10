@@ -9,19 +9,28 @@ import com.org.learning.caas.server.service.ApplicationSummary;
 import com.org.learning.caas.server.service.KeyCounts;
 import com.org.learning.caas.server.service.RegisteredApplication;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /** Request and response bodies of the admin API. */
 public final class AdminDtos {
 
     private AdminDtos() {
     }
 
-    public record RegisterApplicationRequest(String name, String owner, String description) {
+    public record RegisterApplicationRequest(@Schema(example = "payments-api") String name,
+            @Schema(example = "payments-team") String owner, @Schema(example = "Card payments") String description) {
     }
 
-    public record CreateKeyRequest(String profile, String environment, Integer validityYears, String description) {
+    public record CreateKeyRequest(
+            @Schema(description = "JWE-A128KW, JWE-A256KW, HMAC-SHA256, HMAC-SHA384, HMAC-SHA512 or AES256-KW",
+                    example = "JWE-A256KW") String profile,
+            @Schema(description = "DEV, SIT, UAT or PROD", example = "DEV") String environment,
+            @Schema(description = "1 or 2", example = "1") Integer validityYears,
+            @Schema(example = "Encrypts card numbers") String description) {
     }
 
-    public record RotateKeyRequest(Integer validityYears) {
+    public record RotateKeyRequest(
+            @Schema(description = "1 or 2; defaults to the old key's validity", example = "1") Integer validityYears) {
     }
 
     public record ApplicationResponse(UUID id, String name, String owner, String description, String apiKeyPrefix,
@@ -35,7 +44,8 @@ public final class AdminDtos {
     }
 
     /** The only response that ever carries a full API key. */
-    public record RegisteredApplicationResponse(UUID id, String name, String owner, String description, String apiKey,
+    public record RegisteredApplicationResponse(UUID id, String name, String owner, String description,
+            @Schema(description = "The full API key. Shown only in this response: store it now") String apiKey,
             String apiKeyPrefix, Instant createdAt) {
 
         public static RegisteredApplicationResponse of(RegisteredApplication registered) {

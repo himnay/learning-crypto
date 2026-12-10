@@ -17,13 +17,19 @@ import org.springframework.web.bind.annotation.RestController;
 import com.org.learning.caas.server.api.KeyView;
 import com.org.learning.caas.server.api.admin.AdminDtos.CreateKeyRequest;
 import com.org.learning.caas.server.api.admin.AdminDtos.RotateKeyRequest;
+import com.org.learning.caas.server.config.OpenApiConfig;
 import com.org.learning.caas.server.domain.KeyRecord;
 import com.org.learning.caas.server.security.AdminApi;
 import com.org.learning.caas.server.service.KeyService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @AdminApi
 @RestController
 @RequestMapping("/api/v1/admin")
+@Tag(name = "Admin: keys", description = "Create, list, rotate, disable and enable keys. Takes the admin key.")
+@SecurityRequirement(name = OpenApiConfig.API_KEY)
 public class AdminKeyController {
 
     private final KeyService keys;

@@ -20,6 +20,7 @@ import com.org.learning.caas.server.api.crypto.CryptoDtos.SignRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.SignatureResponse;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.VerifyRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.VerifyResponse;
+import com.org.learning.caas.server.config.OpenApiConfig;
 import com.org.learning.caas.server.domain.Application;
 import com.org.learning.caas.server.domain.CaasJwe;
 import com.org.learning.caas.server.domain.CaasJws;
@@ -31,9 +32,16 @@ import com.org.learning.caas.server.service.CryptoService.Opened;
 import com.org.learning.caas.server.service.CryptoService.Verified;
 import com.org.learning.crypto.common.Bytes;
 
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @ApplicationApi
 @RestController
 @RequestMapping("/api/v1/crypto")
+@Tag(name = "Crypto",
+        description = "Encrypt, decrypt, re-encrypt, decode, sign, verify and hash. Takes an application key.")
+@SecurityRequirement(name = OpenApiConfig.API_KEY)
 public class CryptoController {
 
     private final CryptoService crypto;
@@ -43,7 +51,8 @@ public class CryptoController {
     }
 
     @PostMapping("/encrypt")
-    public CiphertextResponse encrypt(@RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
+    public CiphertextResponse encrypt(
+            @Parameter(hidden = true) @RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
             @RequestBody EncryptRequest request) {
         CaasJwe token = crypto.encrypt(caller, request.keyAlias(),
                 Base64Fields.required("plaintext", request.plaintext()), Base64Fields.optional("aad", request.aad()));
@@ -51,14 +60,16 @@ public class CryptoController {
     }
 
     @PostMapping("/decrypt")
-    public PlaintextResponse decrypt(@RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
+    public PlaintextResponse decrypt(
+            @Parameter(hidden = true) @RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
             @RequestBody DecryptRequest request) {
         Opened opened = crypto.decrypt(caller, request.ciphertext(), Base64Fields.optional("aad", request.aad()));
         return new PlaintextResponse(opened.alias(), Base64Fields.encode(opened.bytes()));
     }
 
     @PostMapping("/reencrypt")
-    public CiphertextResponse reencrypt(@RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
+    public CiphertextResponse reencrypt(
+            @Parameter(hidden = true) @RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
             @RequestBody ReencryptRequest request) {
         CaasJwe token = crypto.reencrypt(caller, request.ciphertext(), Base64Fields.optional("aad", request.aad()),
                 request.targetKeyAlias());
@@ -72,15 +83,18 @@ public class CryptoController {
     }
 
     @PostMapping("/sign")
-    public SignatureResponse sign(@RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
+    public SignatureResponse sign(
+            @Parameter(hidden = true) @RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
             @RequestBody SignRequest request) {
-        CaasJws signature = crypto.sign(caller, request.keyAlias(), Base64Fields.required("message", request.message()));
+        CaasJws signature = crypto.sign(caller, request.keyAlias(),
+                Base64Fields.required("message", request.message()));
         return new SignatureResponse(signature.header().kid(), signature.compact());
     }
 
     /** A signature that doesn't match is {@code valid: false} with status 200. */
     @PostMapping("/verify")
-    public VerifyResponse verify(@RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
+    public VerifyResponse verify(
+            @Parameter(hidden = true) @RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
             @RequestBody VerifyRequest request) {
         Verified verified = crypto.verify(caller, Base64Fields.required("message", request.message()),
                 request.signature());

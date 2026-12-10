@@ -2,6 +2,8 @@ package com.org.learning.caas.server.api.crypto;
 
 import java.util.List;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 /**
  * Request and response bodies of the crypto API. Binary values are standard base64; tokens are JWE or JWS compact
  * strings. Records that carry plaintext, a message, hash input or a data key override {@code toString}, because
@@ -9,10 +11,17 @@ import java.util.List;
  */
 public final class CryptoDtos {
 
+    private static final String ALIAS = "20261210151200345";
+    private static final String BASE64 = "Standard base64, at most 1 MiB decoded";
+    private static final String AAD = "Optional associated data in standard base64. The token does not carry it: "
+            + "give the same value to decrypt";
+
     private CryptoDtos() {
     }
 
-    public record EncryptRequest(String keyAlias, String plaintext, String aad) {
+    public record EncryptRequest(@Schema(example = ALIAS) String keyAlias,
+            @Schema(description = BASE64, example = "aGVsbG8=") String plaintext,
+            @Schema(description = AAD, example = "Y3R4") String aad) {
 
         @Override
         public String toString() {
@@ -20,13 +29,18 @@ public final class CryptoDtos {
         }
     }
 
-    public record DecryptRequest(String ciphertext, String aad) {
+    public record DecryptRequest(@Schema(description = "A caas-ciphertext JWE") String ciphertext,
+            @Schema(description = AAD, example = "Y3R4") String aad) {
     }
 
-    public record ReencryptRequest(String ciphertext, String aad, String targetKeyAlias) {
+    public record ReencryptRequest(@Schema(description = "A caas-ciphertext JWE") String ciphertext,
+            @Schema(description = AAD, example = "Y3R4") String aad,
+            @Schema(description = "Defaults to the newest key of the source key's rotation chain", example = ALIAS)
+            String targetKeyAlias) {
     }
 
-    public record CiphertextResponse(String keyAlias, String ciphertext) {
+    public record CiphertextResponse(String keyAlias,
+            @Schema(description = "A caas-ciphertext JWE") String ciphertext) {
     }
 
     public record PlaintextResponse(String keyAlias, String plaintext) {
@@ -37,14 +51,15 @@ public final class CryptoDtos {
         }
     }
 
-    public record DecodeRequest(String token) {
+    public record DecodeRequest(@Schema(description = "A CaaS JWE in compact form") String token) {
     }
 
     /** The JWE's parts: the header as JSON, then {@code "hex:..."} for the other four. */
     public record DecodeResponse(List<Object> decoded) {
     }
 
-    public record SignRequest(String keyAlias, String message) {
+    public record SignRequest(@Schema(example = ALIAS) String keyAlias,
+            @Schema(description = BASE64, example = "aGVsbG8=") String message) {
 
         @Override
         public String toString() {
@@ -52,10 +67,12 @@ public final class CryptoDtos {
         }
     }
 
-    public record SignatureResponse(String keyAlias, String signature) {
+    public record SignatureResponse(String keyAlias,
+            @Schema(description = "A detached JWS: header..signature") String signature) {
     }
 
-    public record VerifyRequest(String message, String signature) {
+    public record VerifyRequest(@Schema(description = BASE64, example = "aGVsbG8=") String message,
+            @Schema(description = "A detached JWS: header..signature") String signature) {
 
         @Override
         public String toString() {
@@ -66,10 +83,14 @@ public final class CryptoDtos {
     public record VerifyResponse(String keyAlias, boolean valid) {
     }
 
-    public record DataKeyRequest(String keyAlias, Integer keyBits) {
+    public record DataKeyRequest(@Schema(example = ALIAS) String keyAlias,
+            @Schema(description = "128 or 256; defaults to 256", example = "256") Integer keyBits) {
     }
 
-    public record DataKeyResponse(String keyAlias, String plaintextKey, String encryptedKey) {
+    public record DataKeyResponse(String keyAlias,
+            @Schema(description = "Standard base64. Use it, then discard it; store only encryptedKey")
+            String plaintextKey,
+            @Schema(description = "A caas-dek JWE") String encryptedKey) {
 
         @Override
         public String toString() {
@@ -77,7 +98,7 @@ public final class CryptoDtos {
         }
     }
 
-    public record DataKeyDecryptRequest(String encryptedKey) {
+    public record DataKeyDecryptRequest(@Schema(description = "A caas-dek JWE") String encryptedKey) {
     }
 
     public record DataKeyPlaintextResponse(String keyAlias, String plaintextKey) {
@@ -88,13 +109,18 @@ public final class CryptoDtos {
         }
     }
 
-    public record DataKeyRewrapRequest(String encryptedKey, String targetKeyAlias) {
+    public record DataKeyRewrapRequest(@Schema(description = "A caas-dek JWE") String encryptedKey,
+            @Schema(description = "Defaults to the newest key of the wrapping key's rotation chain", example = ALIAS)
+            String targetKeyAlias) {
     }
 
     public record EncryptedDataKeyResponse(String keyAlias, String encryptedKey) {
     }
 
-    public record HashRequest(String algorithm, String data) {
+    public record HashRequest(
+            @Schema(description = "SHA-256, SHA-384, SHA-512, SHA3-256, SHA3-512, BLAKE2b-512 or BLAKE3-256",
+                    example = "SHA-256") String algorithm,
+            @Schema(description = BASE64, example = "aGVsbG8=") String data) {
 
         @Override
         public String toString() {

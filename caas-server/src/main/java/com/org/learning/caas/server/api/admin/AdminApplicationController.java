@@ -15,12 +15,19 @@ import org.springframework.web.bind.annotation.RestController;
 import com.org.learning.caas.server.api.admin.AdminDtos.ApplicationResponse;
 import com.org.learning.caas.server.api.admin.AdminDtos.RegisterApplicationRequest;
 import com.org.learning.caas.server.api.admin.AdminDtos.RegisteredApplicationResponse;
+import com.org.learning.caas.server.config.OpenApiConfig;
 import com.org.learning.caas.server.security.AdminApi;
 import com.org.learning.caas.server.service.ApplicationService;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 @AdminApi
 @RestController
 @RequestMapping("/api/v1/admin/apps")
+@Tag(name = "Admin: applications",
+        description = "Register the applications that use CaaS and issue their API keys. Takes the admin key.")
+@SecurityRequirement(name = OpenApiConfig.API_KEY)
 public class AdminApplicationController {
 
     private final ApplicationService applications;
