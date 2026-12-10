@@ -1698,11 +1698,12 @@ sequenceDiagram
     participant S as Crypto service
     participant K as Key store
     C->>S: decrypt(token)
-    S->>S: 5 parts, strict base64url, part sizes 40, 12 and 16 bytes
+    S->>S: size cap, 5 parts, strict base64url, part sizes 40, 12 and 16 bytes
     S->>S: header has exactly alg, enc, kid and typ, and typ is caas-ciphertext
     S->>K: key named by kid
-    K-->>S: the key, rotated or not, as long as it may still decrypt
-    S->>S: the caller owns the key, and alg and enc match its settings
+    K-->>S: the key, rotated or not
+    S->>S: the caller owns the key, or the answer is the same as for an unknown kid
+    S->>S: it's an encryption key, its status still allows decrypt,<br/>and alg and enc match what its settings produce
     S->>S: AES Key Wrap unwrap of ② gives the CEK
     S->>S: AES-256-GCM opens ④ with ③, ⑤ and the text of ① as associated data
     S-->>C: plaintext
@@ -1738,7 +1739,7 @@ The rules that make the pattern safe:
 - ***One CEK per token.*** Each CEK encrypts exactly one message, so a repeated GCM nonce can't hurt, and a leaked CEK exposes only that message.
 - ***Wrap with AES Key Wrap, not GCM.*** Key Wrap uses no nonce, so the long-lived key never meets GCM's limit of about 2^32 messages with random nonces, and the header carries no IV or tag for the wrap. The other standard choice, `A256GCMKW`, would add both.
 - ***Name the token's kind in `typ`.*** RFC 8725 calls this explicit typing: `caas-ciphertext` for messages and `caas-dek` for encrypted data keys. Each operation accepts only its own kind, so one kind can't be replayed as the other.
-- ***Check in a fixed order, and fail the same way.*** An unknown `kid` and another application's `kid` get the same error, so nobody can probe for keys. A failed unwrap and a failed tag also get one generic error, so there's no oracle to learn from.
+- ***Check in a fixed order, and fail the same way.*** An unknown `kid` and another application's `kid` get the same error, so nobody can probe for keys. Ownership is checked before the key's status, so another application's expired or disabled key looks unknown too, instead of answering "expired". A failed unwrap and a failed tag also get one generic error, so there's no oracle to learn from.
 - ***Rotation doesn't mean keeping old keys forever.*** The old key decrypts while the data moves to the new one, by decrypting and re-encrypting inside the service, and then it retires. Destroying a key makes everything under it unreadable for good, which is also a way to delete data on purpose (crypto-shredding).
 
 <a id="vendor-ciphertexts"></a>
