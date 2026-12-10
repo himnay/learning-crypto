@@ -12,14 +12,24 @@ import com.org.learning.caas.server.api.crypto.CryptoDtos.DecodeRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.DecodeResponse;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.DecryptRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.EncryptRequest;
+import com.org.learning.caas.server.api.crypto.CryptoDtos.HashRequest;
+import com.org.learning.caas.server.api.crypto.CryptoDtos.HashResponse;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.PlaintextResponse;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.ReencryptRequest;
+import com.org.learning.caas.server.api.crypto.CryptoDtos.SignRequest;
+import com.org.learning.caas.server.api.crypto.CryptoDtos.SignatureResponse;
+import com.org.learning.caas.server.api.crypto.CryptoDtos.VerifyRequest;
+import com.org.learning.caas.server.api.crypto.CryptoDtos.VerifyResponse;
 import com.org.learning.caas.server.domain.Application;
 import com.org.learning.caas.server.domain.CaasJwe;
+import com.org.learning.caas.server.domain.CaasJws;
+import com.org.learning.caas.server.domain.HashAlgorithm;
 import com.org.learning.caas.server.security.ApiKeyInterceptor;
 import com.org.learning.caas.server.security.ApplicationApi;
 import com.org.learning.caas.server.service.CryptoService;
 import com.org.learning.caas.server.service.CryptoService.Opened;
+import com.org.learning.caas.server.service.CryptoService.Verified;
+import com.org.learning.crypto.common.Bytes;
 
 @ApplicationApi
 @RestController
@@ -59,5 +69,29 @@ public class CryptoController {
     @PostMapping("/decode")
     public DecodeResponse decode(@RequestBody DecodeRequest request) {
         return new DecodeResponse(crypto.decode(request.token()));
+    }
+
+    @PostMapping("/sign")
+    public SignatureResponse sign(@RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
+            @RequestBody SignRequest request) {
+        CaasJws signature = crypto.sign(caller, request.keyAlias(), Base64Fields.required("message", request.message()));
+        return new SignatureResponse(signature.header().kid(), signature.compact());
+    }
+
+    /** A signature that doesn't match is {@code valid: false} with status 200. */
+    @PostMapping("/verify")
+    public VerifyResponse verify(@RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
+            @RequestBody VerifyRequest request) {
+        Verified verified = crypto.verify(caller, Base64Fields.required("message", request.message()),
+                request.signature());
+        return new VerifyResponse(verified.alias(), verified.valid());
+    }
+
+    /** Uses no key; the caller still authenticates with its API key. */
+    @PostMapping("/hash")
+    public HashResponse hash(@RequestBody HashRequest request) {
+        String algorithm = HashAlgorithm.fromName(request.algorithm()).displayName();
+        byte[] digest = crypto.hash(algorithm, Base64Fields.required("data", request.data()));
+        return new HashResponse(algorithm, Bytes.hex(digest));
     }
 }
