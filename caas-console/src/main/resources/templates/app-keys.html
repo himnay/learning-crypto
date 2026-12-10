@@ -57,7 +57,8 @@
        th:text="${filtering} ? 'No keys match these filters.' : 'No keys yet. Request one to start calling CaaS.'">
         No keys yet.</p>
 
-    <table class="grid" th:unless="${#lists.isEmpty(keys)}">
+    <div class="table-scroll" th:unless="${#lists.isEmpty(keys)}">
+    <table class="grid">
         <thead>
         <tr>
             <th>Key alias</th>
@@ -90,6 +91,7 @@
         </tr>
         </tbody>
     </table>
+    </div>
 </main>
 </body>
 </html>

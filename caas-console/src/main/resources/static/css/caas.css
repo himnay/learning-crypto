@@ -25,7 +25,7 @@ h2 { font-size: 16px; margin: 0 0 16px; }
     border-bottom: 1px solid var(--border); }
 .brand { font-weight: 700; color: var(--text); }
 .app-nav { display: flex; gap: 20px; }
-main { max-width: 1240px; margin: 0 auto; padding: 24px 32px 48px; }
+main { max-width: 1320px; margin: 0 auto; padding: 24px 32px 48px; }
 
 .page-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .subtitle, .muted, .optional { color: var(--muted); }
@@ -88,7 +88,8 @@ dl.fields dd { margin: 0; }
 pre.code { margin: 0 0 12px; padding: 14px 16px; background: #0f172a; color: #e2e8f0; border-radius: 8px;
     overflow-x: auto; }
 
-/* Key inventory and key pages. */
+/* Key inventory and key pages. A wide table scrolls inside the content column instead of spilling out of it. */
+.table-scroll { overflow-x: auto; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .toolbar h2 { margin: 0; }
 .toolbar-actions { display: flex; align-items: flex-start; gap: 12px; }
