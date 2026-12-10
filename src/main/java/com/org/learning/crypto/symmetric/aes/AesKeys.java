@@ -1,7 +1,7 @@
 package com.org.learning.crypto.symmetric.aes;
 
 import com.org.learning.crypto.common.CryptoException;
-import com.org.learning.crypto.password.pbkdf2.Pbkdf2;
+import com.org.learning.crypto.hash.password.pbkdf2.Pbkdf2;
 
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;

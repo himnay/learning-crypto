@@ -4,6 +4,13 @@ import com.org.learning.crypto.common.Bytes;
 import com.org.learning.crypto.common.CryptoException;
 import com.org.learning.crypto.symmetric.aes.AesKeys;
 import com.org.learning.crypto.symmetric.aes.cbc.AesCbc;
+import com.org.learning.crypto.symmetric.aes.ccm.AesCcm;
+import com.org.learning.crypto.symmetric.aes.siv.AesSiv;
+import com.org.learning.crypto.symmetric.ascon.AsconAead128;
+import com.org.learning.crypto.symmetric.camellia.Camellia;
+import com.org.learning.crypto.symmetric.salsa20.XSalsa20Poly1305;
+import com.org.learning.crypto.symmetric.sm4.Sm4;
+import com.org.learning.crypto.symmetric.twofish.Twofish;
 import com.org.learning.crypto.symmetric.aes.cfb.AesCfb;
 import com.org.learning.crypto.symmetric.aes.ctr.AesCtr;
 import com.org.learning.crypto.symmetric.aes.ecb.AesEcb;
@@ -35,8 +42,11 @@ class SymmetricCipherContractTest {
         SecretKey aesKey = AesKeys.generate(256);
         return Stream.of(
                 new AesEcb(aesKey), new AesCbc(aesKey), new AesCfb(aesKey), new AesOfb(aesKey), new AesCtr(aesKey),
-                new AesGcm(aesKey), new AesGcmSiv(Bytes.random(32)),
+                new AesGcm(aesKey), new AesGcmSiv(Bytes.random(32)), new AesCcm(Bytes.random(16)),
+                new AesSiv(Bytes.random(64)),
                 new ChaCha20Poly1305(Bytes.random(32)), new XChaCha20Poly1305(Bytes.random(32)),
+                new XSalsa20Poly1305(Bytes.random(32)), new AsconAead128(Bytes.random(16)),
+                new Camellia(Bytes.random(32)), new Sm4(Bytes.random(16)), new Twofish(Bytes.random(32)),
                 new Rc4(Bytes.random(16)), new Blowfish(Bytes.random(16)), new Des(Bytes.random(8)),
                 new TripleDes(Bytes.random(24)));
     }
@@ -46,11 +56,11 @@ class SymmetricCipherContractTest {
     }
 
     static Stream<Arguments> deterministicCiphers() {
-        return named(cipher -> cipher instanceof AesEcb || cipher instanceof Rc4);
+        return named(cipher -> cipher instanceof AesEcb || cipher instanceof Rc4 || cipher instanceof AesSiv);
     }
 
     static Stream<Arguments> randomizedCiphers() {
-        return named(cipher -> !(cipher instanceof AesEcb || cipher instanceof Rc4));
+        return named(cipher -> !(cipher instanceof AesEcb || cipher instanceof Rc4 || cipher instanceof AesSiv));
     }
 
     static Stream<Arguments> aeadCiphers() {

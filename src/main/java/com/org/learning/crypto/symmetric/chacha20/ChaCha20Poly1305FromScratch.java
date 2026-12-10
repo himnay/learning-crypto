@@ -2,7 +2,7 @@ package com.org.learning.crypto.symmetric.chacha20;
 
 import com.org.learning.crypto.common.Bytes;
 import com.org.learning.crypto.common.CryptoException;
-import com.org.learning.crypto.mac.poly1305.Poly1305FromScratch;
+import com.org.learning.crypto.hash.keyed.poly1305.Poly1305FromScratch;
 
 import java.security.MessageDigest;
 import java.util.Arrays;
