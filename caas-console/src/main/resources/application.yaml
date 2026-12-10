@@ -6,6 +6,10 @@ spring:
 server:
   port: 8081
   address: 127.0.0.1
+  servlet:
+    session:
+      # The session only carries flash messages. Its id travels in the cookie, never as ;jsessionid in a URL.
+      tracking-modes: cookie
 
 caas:
   console:
