@@ -1,0 +1,56 @@
+package com.org.learning.caas.server.support;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+import com.jayway.jsonpath.JsonPath;
+import com.org.learning.caas.server.security.ApiKeyInterceptor;
+
+/** Request helpers shared by the API tests. */
+public class ApiFixtures {
+
+    /** A registered application and the API key it was given. */
+    public record App(UUID id, String apiKey) {
+    }
+
+    private final MockMvc mvc;
+
+    public ApiFixtures(MockMvc mvc) {
+        this.mvc = mvc;
+    }
+
+    /** Lets tests write JSON with single quotes: {@code json("{'name':'x'}")}. */
+    public static String json(String singleQuoted) {
+        return singleQuoted.replace('\'', '"');
+    }
+
+    /** A JSON POST; a null {@code apiKey} sends no API-key header. */
+    public ResultActions post(String path, String apiKey, String json) throws Exception {
+        return mvc.perform(withKey(MockMvcRequestBuilders.post(path), apiKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    public ResultActions get(String path, String apiKey) throws Exception {
+        return mvc.perform(withKey(MockMvcRequestBuilders.get(path), apiKey));
+    }
+
+    public App registerApp() throws Exception {
+        String body = post("/api/v1/admin/apps", IntegrationTest.ADMIN_KEY,
+                        json("{'name':'app-%s','owner':'team'}".formatted(UUID.randomUUID())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return new App(UUID.fromString(JsonPath.read(body, "$.id")), JsonPath.read(body, "$.apiKey"));
+    }
+
+    private static MockHttpServletRequestBuilder withKey(MockHttpServletRequestBuilder request, String apiKey) {
+        return apiKey == null ? request : request.header(ApiKeyInterceptor.HEADER, apiKey);
+    }
+}

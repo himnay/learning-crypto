@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -37,12 +38,19 @@ public abstract class IntegrationTest {
     @Autowired
     protected JdbcClient jdbc;
 
+    protected ApiFixtures fixtures;
+
     @DynamicPropertySource
     static void caasProperties(DynamicPropertyRegistry registry) {
         registry.add("caas.admin-api-key", () -> ADMIN_KEY);
         registry.add("caas.master-key.keystore-path", KEYSTORE::toString);
         registry.add("caas.master-key.keystore-password", () -> "test-password");
         registry.add("caas.master-key.create-if-missing", () -> "true");
+    }
+
+    @BeforeEach
+    void createFixtures() {
+        fixtures = new ApiFixtures(mvc);
     }
 
     @AfterEach
