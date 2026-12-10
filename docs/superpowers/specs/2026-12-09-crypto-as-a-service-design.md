@@ -44,7 +44,7 @@ identifiers and branding from that portal are not copied **(call)**.
 Using only Swagger UI and the console:
 
 1. register an application;
-2. create an AES-256-GCM key;
+2. create a `JWE-A256KW` key (Encrypt, Decrypt);
 3. encrypt with the application's API key;
 4. rotate the key in the console;
 5. see the old ciphertext still decrypt during grace;
@@ -151,15 +151,17 @@ learning-crypto/                 root pom: packaging pom, modules, shared proper
 
 | Profile | Format (UI) | Usage (UI) | Token (§5.4) | Library classes |
 |---------|-------------|------------|--------------|-----------------|
-| `AES128-GCM` | AES 128 | Encrypt, Decrypt | JWE: `alg` A128KW, `enc` A256GCM, `typ` caas-ciphertext | `AesKeyWrap`, `AesGcm` |
-| `AES256-GCM` | AES 256 | Encrypt, Decrypt | JWE: `alg` A256KW, `enc` A256GCM, `typ` caas-ciphertext | `AesKeyWrap`, `AesGcm` |
+| `JWE-A128KW` | AES 128 | Encrypt, Decrypt | JWE: `alg` A128KW, `enc` A256GCM, `typ` caas-ciphertext | `AesKeyWrap`, `AesGcm` |
+| `JWE-A256KW` | AES 256 | Encrypt, Decrypt | JWE: `alg` A256KW, `enc` A256GCM, `typ` caas-ciphertext | `AesKeyWrap`, `AesGcm` |
 | `HMAC-SHA256` | HMAC 256 | Sign, Verify | JWS: `alg` HS256, `typ` caas-sig | `Hmac` |
 | `HMAC-SHA384` | HMAC 384 | Sign, Verify | JWS: `alg` HS384, `typ` caas-sig | `Hmac` |
 | `HMAC-SHA512` | HMAC 512 | Sign, Verify | JWS: `alg` HS512, `typ` caas-sig | `Hmac` |
 | `AES256-KW` | AES 256 | Wrap key, Unwrap key | JWE: `alg` A256KW, `enc` A256GCM, `typ` caas-dek | `AesKeyWrap`, `AesGcm` |
 
 An encryption key is a key-encryption key. It wraps a fresh AES-256-GCM content key for every token, so the data is
-always AES-256-GCM, and the profile's size is the size of the wrapping key. ChaCha20-Poly1305 was dropped on
+always AES-256-GCM, and the profile's size is the size of the wrapping key. The codes say what the key does: a `JWE-A256KW` key
+only ever wraps content keys, under A256KW, and nothing may use it directly with AES-GCM (key separation). The
+codes were `AES128-GCM` and `AES256-GCM` until 2026-12-10. ChaCha20-Poly1305 was dropped on
 2026-12-10: JOSE registers no ChaCha20 algorithm, so its tokens couldn't be JWE.
 
 Key material comes from the library's CSPRNG helpers (`Bytes.random`, `Hmac.newKey`, `AesKeys.generate`). HMAC
@@ -203,8 +205,8 @@ be decrypted again. So CaaS offers `reencrypt` and `datakey/rewrap`, which move 
 *without the plaintext leaving CaaS*. The console makes the grace end date prominent. When no target alias is
 given, these calls follow the `rotatedTo` chain to its Active end, because a chain like A → B → C is possible.
 An explicit target must belong to the same application, be Active and have the same usage (Encrypt/Decrypt
-for `reencrypt`, Wrap/Unwrap for `rewrap`). Its profile may differ, so data can move from AES-128-GCM to
-AES-256-GCM, for example **(call)**.
+for `reencrypt`, Wrap/Unwrap for `rewrap`). Its profile may differ, so data can move from a `JWE-A128KW` key to a
+`JWE-A256KW` key, for example **(call)**.
 
 ### 5.4 Tokens: JWE for ciphertexts and data keys, JWS for signatures **(decided 2026-12-10: standard JWE Compact Serialization, five parts; the owner delegated the details to session learning-27, and these are its decisions)**
 

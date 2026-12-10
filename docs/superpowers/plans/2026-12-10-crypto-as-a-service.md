@@ -317,8 +317,8 @@ class SchemaTest extends IntegrationTest {
     - the detail is the message;
     - it has a `serialVersionUID`.
   - `enum KeyUsage { ENCRYPT_DECRYPT, SIGN_VERIFY, WRAP_UNWRAP; String label(); List<String> operations(); String tokenType() }`. Labels are `"Encrypt, Decrypt"`, `"Sign, Verify"` and `"Wrap key, Unwrap key"`. Operations are `ENCRYPT, DECRYPT`, `SIGN, VERIFY` and `WRAP_KEY, UNWRAP_KEY`. Token types (the JOSE `typ`) are `caas-ciphertext`, `caas-sig` and `caas-dek`.
-  - `enum KeyProfile { AES128_GCM, AES256_GCM, HMAC_SHA256, HMAC_SHA384, HMAC_SHA512, AES256_KW; String code(); String format(); KeyUsage usage(); int materialLength(); String joseAlg(); static KeyProfile fromCode(String code); MacFunction mac(byte[] material) }`:
-    - codes, formats and usages are exactly as in spec §5.2. Since 2026-12-10 there is no ChaCha20-Poly1305 profile;
+  - `enum KeyProfile { JWE_A128KW, JWE_A256KW, HMAC_SHA256, HMAC_SHA384, HMAC_SHA512, AES256_KW; String code(); String format(); KeyUsage usage(); int materialLength(); String joseAlg(); static KeyProfile fromCode(String code); MacFunction mac(byte[] material) }`:
+    - codes, formats and usages are exactly as in spec §5.2. Since 2026-12-10 there is no ChaCha20-Poly1305 profile, and the encryption profiles are `JWE-A128KW` and `JWE-A256KW` (formerly `AES128-GCM` and `AES256-GCM`);
     - material lengths are 16, 32, 32, 48, 64 and 32;
     - `joseAlg()` is `A128KW`, `A256KW`, `HS256`, `HS384`, `HS512` and `A256KW`;
     - `mac` builds `new Hmac(Hmac.Algorithm.HMAC_SHA256 | HMAC_SHA384 | HMAC_SHA512, material)`, and throws `IllegalStateException` for a profile that isn't Sign/Verify;
@@ -341,7 +341,7 @@ class KeyLifecycleTest {
     static final Instant T0 = Instant.parse("2026-12-09T12:00:00Z");
 
     static KeyRecord key(Instant expiresAt, boolean disabled, String rotatedTo) {
-        return new KeyRecord("19990000000000001", UUID.randomUUID(), KeyProfile.AES256_GCM, Environment.DEV, null,
+        return new KeyRecord("19990000000000001", UUID.randomUUID(), KeyProfile.JWE_A256KW, Environment.DEV, null,
                 T0.minus(Duration.ofDays(1)), expiresAt, 1, disabled, null, rotatedTo, null, new byte[40],
                 "caas-master", T0, T0);
     }
@@ -382,8 +382,8 @@ class KeyLifecycleTest {
 class KeyProfileTest {
     @Test
     void codesFormatsUsagesAndJoseAlgorithms() {
-        assertThat(KeyProfile.fromCode("AES256-GCM")).isEqualTo(AES256_GCM);
-        assertThat(AES256_GCM.format()).isEqualTo("AES 256");
+        assertThat(KeyProfile.fromCode("JWE-A256KW")).isEqualTo(JWE_A256KW);
+        assertThat(JWE_A256KW.format()).isEqualTo("AES 256");
         assertThat(HMAC_SHA384.format()).isEqualTo("HMAC 384");
         assertThat(AES256_KW.usage()).isEqualTo(KeyUsage.WRAP_UNWRAP);
         assertThat(KeyUsage.WRAP_UNWRAP.label()).isEqualTo("Wrap key, Unwrap key");
@@ -402,7 +402,7 @@ class KeyProfileTest {
 
     @Test
     void unknownNamesAreInvalidRequests() {
-        for (String code : Arrays.asList("AES-ECB", "CHACHA20-POLY1305", null)) {
+        for (String code : Arrays.asList("AES-ECB", "CHACHA20-POLY1305", "AES256-GCM", null)) {
             assertThatThrownBy(() -> KeyProfile.fromCode(code)).isInstanceOfSatisfying(CaasException.class,
                     e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID_REQUEST));
         }
@@ -415,7 +415,7 @@ class KeyProfileTest {
     @Test
     void macProfilesUseTheMatchingHmac() {
         assertThat(HMAC_SHA512.mac(Bytes.random(64)).algorithm()).isEqualTo("HmacSHA512");
-        assertThatThrownBy(() -> AES256_GCM.mac(new byte[32])).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> JWE_A256KW.mac(new byte[32])).isInstanceOf(IllegalStateException.class);
     }
 }
 ```
@@ -648,7 +648,7 @@ class RepositoriesTest extends IntegrationTest {
 
     static KeyRecord key(String alias, UUID appId, Instant updatedAt) {
         Instant t = MutableClock.START;
-        return new KeyRecord(alias, appId, KeyProfile.AES256_GCM, Environment.DEV, "d", t,
+        return new KeyRecord(alias, appId, KeyProfile.JWE_A256KW, Environment.DEV, "d", t,
                 t.plus(Duration.ofDays(365)), 1, false, null, null, null, Bytes.random(40), "caas-master", t, updatedAt);
     }
 
@@ -886,11 +886,11 @@ class AdminKeyApiTest extends IntegrationTest {
     void createReturnsTheInventoryFields() throws Exception {
         var app = fixtures.registerApp();
         fixtures.post(keys(app.id()), ADMIN_KEY,
-                        json("{'profile':'AES256-GCM','environment':'PROD','validityYears':2,'description':'pii'}"))
+                        json("{'profile':'JWE-A256KW','environment':'PROD','validityYears':2,'description':'pii'}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.alias").value(matchesPattern("\\d{17}")))
                 .andExpect(jsonPath("$.applicationId").value(app.id().toString()))
-                .andExpect(jsonPath("$.profile").value("AES256-GCM"))
+                .andExpect(jsonPath("$.profile").value("JWE-A256KW"))
                 .andExpect(jsonPath("$.format").value("AES 256"))
                 .andExpect(jsonPath("$.usage", contains("ENCRYPT", "DECRYPT")))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
@@ -916,8 +916,8 @@ class AdminKeyApiTest extends IntegrationTest {
     void rejectsUnknownProfileEnvironmentAndValidity() throws Exception {
         var app = fixtures.registerApp();
         for (String body : List.of("{'profile':'AES-ECB','environment':'DEV','validityYears':1}",
-                "{'profile':'AES256-GCM','environment':'QA','validityYears':1}",
-                "{'profile':'AES256-GCM','environment':'DEV','validityYears':3}")) {
+                "{'profile':'JWE-A256KW','environment':'QA','validityYears':1}",
+                "{'profile':'JWE-A256KW','environment':'DEV','validityYears':3}")) {
             fixtures.post(keys(app.id()), ADMIN_KEY, json(body))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
         }
@@ -926,9 +926,9 @@ class AdminKeyApiTest extends IntegrationTest {
     @Test
     void listFiltersAndSortsNewestFirst() throws Exception {
         var app = fixtures.registerApp();
-        String devAes = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 2);
+        String devAes = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 2);
         String prodHmac = fixtures.createKey(app.id(), "HMAC-SHA256", "PROD", 2);
-        String prodAes = fixtures.createKey(app.id(), "AES256-GCM", "PROD", 2);
+        String prodAes = fixtures.createKey(app.id(), "JWE-A256KW", "PROD", 2);
         fixtures.get(keys(app.id()), ADMIN_KEY).andExpect(jsonPath("$[*].alias", contains(prodAes, prodHmac, devAes)));
         fixtures.get(keys(app.id()) + "?environment=PROD", ADMIN_KEY).andExpect(jsonPath("$[*].alias", contains(prodAes, prodHmac)));
         fixtures.get(keys(app.id()) + "?profile=HMAC-SHA256", ADMIN_KEY).andExpect(jsonPath("$[*].alias", contains(prodHmac)));
@@ -938,13 +938,13 @@ class AdminKeyApiTest extends IntegrationTest {
     @Test
     void rotateCreatesANewAliasAndLeavesTheOldInGraceUntilItsOwnExpiry() throws Exception {
         var app = fixtures.registerApp();
-        String old = fixtures.createKey(app.id(), "AES256-GCM", "PROD", 2);
+        String old = fixtures.createKey(app.id(), "JWE-A256KW", "PROD", 2);
         clock.advance(Duration.ofDays(400));
         fixtures.post("/api/v1/admin/keys/" + old + "/rotate", ADMIN_KEY, json("{'validityYears':1}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.alias").value(not(old)))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
-                .andExpect(jsonPath("$.profile").value("AES256-GCM"))
+                .andExpect(jsonPath("$.profile").value("JWE-A256KW"))
                 .andExpect(jsonPath("$.environment").value("PROD"))
                 .andExpect(jsonPath("$.rotatedFrom").value(old))
                 .andExpect(jsonPath("$.effectiveAt").value("2028-01-13T12:00:00Z"))
@@ -967,15 +967,15 @@ class AdminKeyApiTest extends IntegrationTest {
     @Test
     void onlyActiveKeysRotate() throws Exception {
         var app = fixtures.registerApp();
-        String rotated = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 2);
+        String rotated = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 2);
         fixtures.rotate(rotated);
         fixtures.post("/api/v1/admin/keys/" + rotated + "/rotate", ADMIN_KEY, "{}")
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT"));
-        String disabled = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 2);
+        String disabled = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 2);
         fixtures.post("/api/v1/admin/keys/" + disabled + "/disable", ADMIN_KEY, "{}");
         fixtures.post("/api/v1/admin/keys/" + disabled + "/rotate", ADMIN_KEY, "{}")
                 .andExpect(jsonPath("$.code").value("KEY_DISABLED"));
-        String expiring = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String expiring = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         clock.advance(Duration.ofDays(366));
         fixtures.post("/api/v1/admin/keys/" + expiring + "/rotate", ADMIN_KEY, "{}")
                 .andExpect(jsonPath("$.code").value("KEY_EXPIRED"));
@@ -984,7 +984,7 @@ class AdminKeyApiTest extends IntegrationTest {
     @Test
     void concurrentRotationsHaveExactlyOneWinner() throws Exception {
         var app = fixtures.registerApp();
-        String alias = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 2);
+        String alias = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 2);
         CountDownLatch start = new CountDownLatch(1);
         Callable<Integer> rotate = () -> {
             start.await();
@@ -1002,7 +1002,7 @@ class AdminKeyApiTest extends IntegrationTest {
     @Test
     void disableEnableAndExpiryWins() throws Exception {
         var app = fixtures.registerApp();
-        String alias = fixtures.createKey(app.id(), "AES128-GCM", "SIT", 1);
+        String alias = fixtures.createKey(app.id(), "JWE-A128KW", "SIT", 1);
         clock.advance(Duration.ofDays(1));
         fixtures.post("/api/v1/admin/keys/" + alias + "/disable", ADMIN_KEY, "{}")
                 .andExpect(jsonPath("$.status").value("DISABLED"))
@@ -1016,9 +1016,9 @@ class AdminKeyApiTest extends IntegrationTest {
     @Test
     void applicationCountsKeysByStatus() throws Exception {
         var app = fixtures.registerApp();
-        String a = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 2);
-        String b = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 2);
-        fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String a = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 2);
+        String b = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 2);
+        fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         fixtures.rotate(a);
         fixtures.post("/api/v1/admin/keys/" + b + "/disable", ADMIN_KEY, "{}");
         clock.advance(Duration.ofDays(300));
@@ -1110,7 +1110,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void dataKeyTokenIsRefusedByDecrypt() throws Exception {
         var app = fixtures.registerApp();
-        String alias = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String alias = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         String dek = withHeader(CaasJwe.parse(fixtures.encrypt(app, alias, "aGVsbG8=")),
                 new JweHeader("A256KW", "A256GCM", alias, "caas-dek"));
         decrypt(app, dek, null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
@@ -1119,7 +1119,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void decodeShowsTheFivePartsWithoutAKey() throws Exception {
         var app = fixtures.registerApp();
-        String alias = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String alias = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         String token = fixtures.encrypt(app, alias, "aGVsbG8=");
         fixtures.post("/api/v1/crypto/decode", app.apiKey(), json("{'token':'%s'}".formatted(token)))
                 .andExpect(status().isOk())
@@ -1134,7 +1134,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"AES128-GCM", "AES256-GCM"})
+    @ValueSource(strings = {"JWE-A128KW", "JWE-A256KW"})
     void roundTripsEveryEncryptionProfile(String profile) throws Exception {
         var app = fixtures.registerApp();
         String alias = fixtures.createKey(app.id(), profile, "DEV", 1);
@@ -1144,7 +1144,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString(), "$.ciphertext");
         assertThat(token.split("\\.", -1)).hasSize(5);
         assertThat(CaasJwe.parse(token).header()).isEqualTo(new JweHeader(
-                profile.equals("AES128-GCM") ? "A128KW" : "A256KW", "A256GCM", alias, "caas-ciphertext"));
+                profile.substring(4), "A256GCM", alias, "caas-ciphertext"));
         decrypt(app, token, "Y3R4").andExpect(status().isOk())
                 .andExpect(jsonPath("$.keyAlias").value(alias)).andExpect(jsonPath("$.plaintext").value("aGVsbG8="));
     }
@@ -1152,15 +1152,15 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void emptyPlaintextRoundTrips() throws Exception {
         var app = fixtures.registerApp();
-        String token = fixtures.encrypt(app, fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1), "");
+        String token = fixtures.encrypt(app, fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1), "");
         decrypt(app, token, null).andExpect(status().isOk()).andExpect(jsonPath("$.plaintext").value(""));
     }
 
     @Test
     void wrongAadTamperedPayloadOrEditedHeaderIs422() throws Exception {
         var app = fixtures.registerApp();
-        String k1 = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
-        String k2 = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String k1 = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
+        String k2 = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         String token = fixtures.encrypt(app, k1, "aGVsbG8=");
         CaasJwe jwe = CaasJwe.parse(token);
         String relabelled = withHeader(jwe, new JweHeader("A256KW", "A256GCM", k2, "caas-ciphertext"));
@@ -1175,7 +1175,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     void anotherApplicationsKeyIs404() throws Exception {
         var owner = fixtures.registerApp();
         var other = fixtures.registerApp();
-        String alias = fixtures.createKey(owner.id(), "AES256-GCM", "DEV", 1);
+        String alias = fixtures.createKey(owner.id(), "JWE-A256KW", "DEV", 1);
         String token = fixtures.encrypt(owner, alias, "aGVsbG8=");
         fixtures.post("/api/v1/crypto/encrypt", other.apiKey(), json("{'keyAlias':'%s','plaintext':'aGVsbG8='}".formatted(alias)))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("KEY_NOT_FOUND"));
@@ -1194,7 +1194,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void graceKeyDecryptsButRefusesToEncryptNamingTheNewAlias() throws Exception {
         var app = fixtures.registerApp();
-        String old = fixtures.createKey(app.id(), "AES256-GCM", "PROD", 2);
+        String old = fixtures.createKey(app.id(), "JWE-A256KW", "PROD", 2);
         String token = fixtures.encrypt(app, old, "aGVsbG8=");
         String fresh = fixtures.rotate(old);
         decrypt(app, token, null).andExpect(status().isOk()).andExpect(jsonPath("$.plaintext").value("aGVsbG8="));
@@ -1209,7 +1209,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void graceEndsAtTheOldKeysExpiry() throws Exception {
         var app = fixtures.registerApp();
-        String old = fixtures.createKey(app.id(), "AES256-GCM", "PROD", 1);
+        String old = fixtures.createKey(app.id(), "JWE-A256KW", "PROD", 1);
         String token = fixtures.encrypt(app, old, "aGVsbG8=");
         clock.advance(Duration.ofDays(100));
         String fresh = fixtures.rotate(old);
@@ -1221,7 +1221,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void disabledKeyRefusesEncryptAndDecrypt() throws Exception {
         var app = fixtures.registerApp();
-        String alias = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String alias = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         String token = fixtures.encrypt(app, alias, "aGVsbG8=");
         fixtures.post("/api/v1/admin/keys/" + alias + "/disable", ADMIN_KEY, "{}");
         decrypt(app, token, null).andExpect(jsonPath("$.code").value("KEY_DISABLED"));
@@ -1232,7 +1232,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void reencryptFollowsTheChainToItsActiveEnd() throws Exception {
         var app = fixtures.registerApp();
-        String a = fixtures.createKey(app.id(), "AES256-GCM", "PROD", 2);
+        String a = fixtures.createKey(app.id(), "JWE-A256KW", "PROD", 2);
         String token = fixtures.encrypt(app, a, "aGVsbG8=");
         String c = fixtures.rotate(fixtures.rotate(a));
         String moved = JsonPath.read(fixtures.post("/api/v1/crypto/reencrypt", app.apiKey(),
@@ -1245,10 +1245,10 @@ class EncryptDecryptApiTest extends IntegrationTest {
     void reencryptToAnExplicitTargetChecksUsageAndOwnership() throws Exception {
         var app = fixtures.registerApp();
         var other = fixtures.registerApp();
-        String token = fixtures.encrypt(app, fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1), "aGVsbG8=");
-        String aes128 = fixtures.createKey(app.id(), "AES128-GCM", "DEV", 1);
+        String token = fixtures.encrypt(app, fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1), "aGVsbG8=");
+        String aes128 = fixtures.createKey(app.id(), "JWE-A128KW", "DEV", 1);
         String hmac = fixtures.createKey(app.id(), "HMAC-SHA256", "DEV", 1);
-        String foreign = fixtures.createKey(other.id(), "AES256-GCM", "DEV", 1);
+        String foreign = fixtures.createKey(other.id(), "JWE-A256KW", "DEV", 1);
         String body = "{'ciphertext':'%s','targetKeyAlias':'%s'}";
         fixtures.post("/api/v1/crypto/reencrypt", app.apiKey(), json(body.formatted(token, aes128))).andExpect(jsonPath("$.keyAlias").value(aes128));
         fixtures.post("/api/v1/crypto/reencrypt", app.apiKey(), json(body.formatted(token, hmac))).andExpect(jsonPath("$.code").value("WRONG_KEY_USAGE"));
@@ -1258,7 +1258,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void invalidBase64NamesTheField() throws Exception {
         var app = fixtures.registerApp();
-        String alias = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String alias = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         fixtures.post("/api/v1/crypto/encrypt", app.apiKey(), json("{'keyAlias':'%s','plaintext':'not base64!'}".formatted(alias)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
@@ -1268,7 +1268,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     @Test
     void payloadsAreCappedAtOneMebibyte() throws Exception {
         var app = fixtures.registerApp();
-        String alias = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String alias = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         String body = "{'keyAlias':'%s','plaintext':'%s'}";
         fixtures.post("/api/v1/crypto/encrypt", app.apiKey(), json(body.formatted(alias,
                 Base64.getEncoder().encodeToString(new byte[1_048_576])))).andExpect(status().isOk());
@@ -1367,7 +1367,7 @@ class SignDataKeyHashApiTest extends IntegrationTest {
     @Test
     void encryptionKeyCannotSignAndHmacKeyCannotWrap() throws Exception {
         var app = fixtures.registerApp();
-        String aes = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
+        String aes = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);
         String hmac = fixtures.createKey(app.id(), "HMAC-SHA256", "DEV", 1);
         fixtures.post("/api/v1/crypto/sign", app.apiKey(), json("{'keyAlias':'%s','message':''}".formatted(aes)))
                 .andExpect(jsonPath("$.code").value("WRONG_KEY_USAGE"));
@@ -1411,7 +1411,7 @@ class SignDataKeyHashApiTest extends IntegrationTest {
     @Test
     void ciphertextTokenIsRefusedByDataKeyDecrypt() throws Exception {
         var app = fixtures.registerApp();
-        String token = fixtures.encrypt(app, fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1), "aGVsbG8=");
+        String token = fixtures.encrypt(app, fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1), "aGVsbG8=");
         fixtures.post("/api/v1/crypto/datakey/decrypt", app.apiKey(), json("{'encryptedKey':'%s'}".formatted(token)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
@@ -1558,7 +1558,7 @@ class RestCaasServerClientTest {
         server.expect(requestTo("http://caas.test/api/v1/admin/apps/" + APP + "/keys?environment=PROD&status=GRACE"))
                 .andExpect(header("X-API-Key", "admin-key"))
                 .andRespond(withSuccess("""
-                        [{"alias":"20250115093011422","applicationId":"%s","profile":"AES256-GCM","format":"AES 256",
+                        [{"alias":"20250115093011422","applicationId":"%s","profile":"JWE-A256KW","format":"AES 256",
                           "usage":["ENCRYPT","DECRYPT"],"status":"GRACE","rotationDue":false,"environment":"PROD",
                           "description":null,"effectiveAt":"2025-01-15T09:30:11.422Z","expiresAt":"2027-01-15T09:30:11.422Z",
                           "validityYears":2,"rotatedFrom":null,"rotatedTo":"20261209171050847",
@@ -1676,11 +1676,11 @@ class ConsolePropertiesTest {
   - Seed data, with `APP_ID = 3f2b6c1e-0000-4000-8000-000000000001`:
     - `PAYMENTS` = `payments-service`, owner `team-payments`, prefix `caas_Ab3dE9x`, counts `(2, 1, 0, 0, 1)`, created `2026-12-09T09:00:00Z`.
     - `ACTIVE_KEY`:
-      - alias `20261209171050847`, `AES256-GCM` / `AES 256` / `[ENCRYPT, DECRYPT]`, ACTIVE, PROD;
+      - alias `20261209171050847`, `JWE-A256KW` / `AES 256` / `[ENCRYPT, DECRYPT]`, ACTIVE, PROD;
       - effective `2026-12-09T17:10:50.847Z`, expires `2028-12-09T17:10:50.847Z`, validity 2;
       - rotatedFrom `20250115093011422`.
     - `GRACE_KEY`:
-      - alias `20250115093011422`, AES256-GCM, GRACE, PROD;
+      - alias `20250115093011422`, JWE-A256KW, GRACE, PROD;
       - effective `2025-01-15T09:30:11.422Z`, expires `2027-01-15T09:30:11.422Z`;
       - rotatedTo `20261209171050847`.
     - `DUE_KEY`:
@@ -1806,7 +1806,7 @@ class KeyPagesTest extends ConsolePageTest {
     @Test
     void newKeyFormOffersOnlyTheSpecChoices() throws Exception {
         mvc.perform(get(KEYS + "/new")).andExpect(content().string(allOf(
-                containsString("AES128-GCM"), containsString("AES256-GCM"), not(containsString("CHACHA20")),
+                containsString("JWE-A128KW"), containsString("JWE-A256KW"), not(containsString("CHACHA20")),
                 containsString("HMAC-SHA256"), containsString("HMAC-SHA384"), containsString("HMAC-SHA512"),
                 containsString("AES256-KW"), containsString("SIT"), containsString("UAT"), not(containsString("ECB")))));
     }
@@ -1911,7 +1911,7 @@ Expected: both logs show `Started Caas…Application`.
 A='-H X-API-Key:dev-admin-key -H Content-Type:application/json'
 APP=$(curl -s $A -d '{"name":"smoke","owner":"me"}' localhost:8080/api/v1/admin/apps)
 KEY=$(echo "$APP" | jq -r .apiKey); ID=$(echo "$APP" | jq -r .id)
-ALIAS=$(curl -s $A -d '{"profile":"AES256-GCM","environment":"DEV","validityYears":1}' localhost:8080/api/v1/admin/apps/$ID/keys | jq -r .alias)
+ALIAS=$(curl -s $A -d '{"profile":"JWE-A256KW","environment":"DEV","validityYears":1}' localhost:8080/api/v1/admin/apps/$ID/keys | jq -r .alias)
 TOKEN=$(curl -s -H "X-API-Key: $KEY" -H Content-Type:application/json -d "{\"keyAlias\":\"$ALIAS\",\"plaintext\":\"aGVsbG8=\"}" localhost:8080/api/v1/crypto/encrypt | jq -r .ciphertext)
 curl -s -H "X-API-Key: $KEY" -H Content-Type:application/json -d "{\"ciphertext\":\"$TOKEN\"}" localhost:8080/api/v1/crypto/decrypt | jq -r .plaintext
 curl -s localhost:8081/ | grep -c smoke
