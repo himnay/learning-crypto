@@ -13,12 +13,20 @@ public record CaasJwe(String protectedHeader, String encryptedKey, String iv, St
     static final int IV_BYTES = 12;
     static final int TAG_BYTES = 16;
 
+    /**
+     * Checks in the order of spec §5.4: every segment is strict base64url (step 3), then the segment sizes (step 4),
+     * then the header exactly as CaaS writes it (step 5).
+     */
     public CaasJwe {
-        JweHeader.decode(protectedHeader);
-        requireBytes(encryptedKey, "the encrypted key", ENCRYPTED_KEY_BYTES);
-        requireBytes(iv, "the IV", IV_BYTES);
+        Base64Url.decode(protectedHeader, "the JWE header");
+        byte[] wrappedKey = Base64Url.decode(encryptedKey, "the encrypted key");
+        byte[] nonce = Base64Url.decode(iv, "the IV");
         Base64Url.decode(ciphertext, "the ciphertext");
-        requireBytes(tag, "the tag", TAG_BYTES);
+        byte[] mac = Base64Url.decode(tag, "the tag");
+        requireLength(wrappedKey, "the encrypted key", ENCRYPTED_KEY_BYTES);
+        requireLength(nonce, "the IV", IV_BYTES);
+        requireLength(mac, "the tag", TAG_BYTES);
+        JweHeader.decode(protectedHeader);
     }
 
     public static CaasJwe parse(String text) {
@@ -60,9 +68,9 @@ public record CaasJwe(String protectedHeader, String encryptedKey, String iv, St
         return Base64Url.decode(tag, "the tag");
     }
 
-    private static void requireBytes(String segment, String what, int bytes) {
-        if (Base64Url.decode(segment, what).length != bytes) {
-            throw Base64Url.invalid(what + " must be " + bytes + " bytes");
+    private static void requireLength(byte[] bytes, String what, int length) {
+        if (bytes.length != length) {
+            throw Base64Url.invalid(what + " must be " + length + " bytes");
         }
     }
 }

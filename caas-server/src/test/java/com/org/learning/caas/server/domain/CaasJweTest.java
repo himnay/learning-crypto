@@ -44,6 +44,29 @@ class CaasJweTest {
         }
     }
 
+    static void assertDetail(String text, String detail) {
+        assertThatThrownBy(() -> CaasJwe.parse(text)).as(text)
+                .isInstanceOfSatisfying(CaasException.class, e -> {
+                    assertThat(e.code()).isEqualTo(ErrorCode.INVALID_REQUEST);
+                    assertThat(e.getMessage()).isEqualTo(detail);
+                });
+    }
+
+    /** Spec §5.4 puts step 3 before step 4: a bad character in any segment is reported before a wrong size. */
+    @Test
+    void checksEverySegmentIsBase64UrlBeforeAnySize() {
+        assertDetail(String.join(".", H, b64(new byte[39]), b64(new byte[12]), "AAA!", b64(new byte[16])),
+                "the ciphertext is not unpadded base64url");
+    }
+
+    /** Spec §5.4 puts step 4 before step 5: the segment sizes are checked before the header is read. */
+    @Test
+    void checksSegmentSizesBeforeTheHeader() {
+        String zip = json("{\"alg\":\"A256KW\",\"enc\":\"A256GCM\",\"kid\":\"" + KID
+                + "\",\"typ\":\"caas-ciphertext\",\"zip\":\"DEF\"}");
+        assertDetail(token(zip, 40, 11, 5, 16), "the IV must be 12 bytes");
+    }
+
     @Test
     void headerIsCanonicalJsonInUnpaddedBase64Url() {
         assertThat(HEADER.encode()).isEqualTo(H);

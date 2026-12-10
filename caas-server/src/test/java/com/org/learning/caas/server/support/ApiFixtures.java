@@ -68,6 +68,26 @@ public class ApiFixtures {
         return JsonPath.read(body, "$.alias");
     }
 
+    /** Encrypts through the crypto API with the application's key and returns the token. */
+    public String encrypt(App app, String alias, String plaintextB64) throws Exception {
+        String body = post("/api/v1/crypto/encrypt", app.apiKey(),
+                        json("{'keyAlias':'%s','plaintext':'%s'}".formatted(alias, plaintextB64)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.ciphertext");
+    }
+
+    /**
+     * Changes the character 5 places from the end, inside the tag ({@code A} and {@code B} swap, anything else
+     * becomes {@code A}). The last base64url character can carry only padding bits, so changing it might not change
+     * the bytes.
+     */
+    public static String tamper(String token) {
+        int i = token.length() - 5;
+        char replacement = token.charAt(i) == 'A' ? 'B' : 'A';
+        return token.substring(0, i) + replacement + token.substring(i + 1);
+    }
+
     private static MockHttpServletRequestBuilder withKey(MockHttpServletRequestBuilder request, String apiKey) {
         return apiKey == null ? request : request.header(ApiKeyInterceptor.HEADER, apiKey);
     }

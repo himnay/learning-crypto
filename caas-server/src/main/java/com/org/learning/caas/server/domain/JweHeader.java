@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 public record JweHeader(String alg, String enc, String kid, String typ) {
 
     static final List<String> ALGORITHMS = List.of("A128KW", "A256KW");
-    static final String ENCRYPTION = "A256GCM";
+    public static final String ENCRYPTION = "A256GCM";
     static final List<String> TYPES = List.of("caas-ciphertext", "caas-dek");
     static final Pattern KID = Pattern.compile("[0-9]{17}");
     static final int MAX_ENCODED_LENGTH = 256;
