@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.org.learning</groupId>
+        <artifactId>learning-crypto</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>crypto-core</artifactId>
+
+    <name>crypto-core</name>
+    <description>Hashing (non-keyed and keyed), password hashing and symmetric encryption in Java: one package per
+        algorithm, JCA first and Bouncy Castle only where the JDK has a gap, from-scratch versions and attack demos,
+        all checked against the official test vectors.</description>
+
+    <!-- Plain Java with no Spring: nothing from the CaaS modules' Spring Boot BOM reaches this module. -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <!-- Only for what the JDK does not ship: BLAKE2, BLAKE3, SHAKE with any output length, Argon2, bcrypt,
+             scrypt, AES-GCM-SIV and a Poly1305 reference. Everything else uses the built-in JCA providers. -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <version>${assertj.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- The guided tour: mvn -q -pl crypto-core compile exec:java -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>com.org.learning.crypto.CryptoTour</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

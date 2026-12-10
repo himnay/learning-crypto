@@ -90,7 +90,7 @@ Tests check all of them against the official test vectors.
   | From scratch | The algorithm written out by hand, checked against the standard's test vectors and against the JDK | `Sha256FromScratch`, `AesFromScratch`, `ChaCha20FromScratch` |
   | Attack | The failure behind the rule: run it and watch it break | `LengthExtensionAttack`, `PaddingOracleAttack`, `EcbPatternLeak` |
 
-- ***`CryptoTour` prints all of it in one run*** (`mvn -q compile exec:java`): hashes, MACs, timed password hashes, every cipher, the AES round trace, two disk sectors under XTS, a wrapped key and seven attacks.
+- ***`CryptoTour` prints all of it in one run*** (`mvn -q -pl crypto-core compile exec:java`): hashes, MACs, timed password hashes, every cipher, the AES round trace, two disk sectors under XTS, a wrapped key and seven attacks.
 
 What you can do with the repo, as a use-case diagram:
 
@@ -176,10 +176,10 @@ You need JDK 27 or later and Maven 3.9 or later.
 
 ```bash
 git clone https://github.com/himnay/learning-crypto.git && cd learning-crypto
-mvn verify                                   # compile with -Xlint:all, run all 514 tests (~4 s)
-mvn -q compile exec:java                     # CryptoTour: every algorithm and attack, printed
-mvn -q test -Dtest=PaddingOracleAttackTest   # one test class
-mvn -q test -Dtest='Aes*Test'                # one family
+mvn verify                                                  # compile with -Xlint:all, run all 514 tests (~4 s)
+mvn -q -pl crypto-core compile exec:java                    # CryptoTour: every algorithm and attack, printed
+mvn -q -pl crypto-core test -Dtest=PaddingOracleAttackTest  # one test class
+mvn -q -pl crypto-core test -Dtest='Aes*Test'               # one family
 ```
 
 An excerpt of what the tour prints. Salts, IVs, timings and query counts change on every run:
@@ -1729,28 +1729,31 @@ flowchart LR
 
 ```text
 learning-crypto/
-├── pom.xml                         Java 27, Bouncy Castle 1.87, JUnit 6, AssertJ, enforcer, exec plugin
+├── pom.xml                         parent: modules, shared properties, plugin versions, enforcer
 ├── .github/workflows/ci.yml        mvn -B verify on Temurin 27
-└── src/
-    ├── main/java/com/org/learning/crypto/
-    │   ├── CryptoTour.java         the runnable tour (mvn -q compile exec:java)
-    │   ├── common/                 Bytes, CryptoException
-    │   ├── hash/
-    │   │   ├── nonkeyed/           HashFunction
-    │   │   │   └── md5/  sha1/  sha2/  sha3/  keccak/  blake2/  blake3/  ripemd160/  sm3/  crc32/  murmur3/
-    │   │   ├── keyed/              MacFunction
-    │   │   │   └── hmac/  poly1305/  blake2/  blake3/  cmac/  gmac/  kmac/  siphash/  hkdf/
-    │   │   └── password/           PasswordHasher, PhcString, DictionaryAttack
-    │   │       └── argon2/  scrypt/  bcrypt/  pbkdf2/
-    │   └── symmetric/              SymmetricCipher, AeadCipher, BlockCipherGcm, SecretKeyStore
-    │       ├── aes/                AesKeys, AesFromScratch, AesBlock
-    │       │   └── ecb/  cbc/  cfb/  ofb/  ctr/  gcm/  gcmsiv/  ccm/  xts/  siv/  kw/
-    │       ├── chacha20/           ChaCha20, Poly1305 AEAD, XChaCha20
-    │       ├── salsa20/            XSalsa20-Poly1305, NaCl's secretbox
-    │       ├── ascon/  camellia/  sm4/  twofish/
-    │       └── rc4/  des/  tripledes/  blowfish/
-    └── test/java/com/org/learning/crypto/
-        └── …                       mirrors main: a test class per class, plus three contract tests
+├── docs/superpowers/               design specs and implementation plans
+└── crypto-core/                    the library (Spring-free; CaaS builds on it)
+    ├── pom.xml                     Bouncy Castle 1.87, JUnit 6, AssertJ, exec plugin (the tour)
+    └── src/
+        ├── main/java/com/org/learning/crypto/
+        │   ├── CryptoTour.java     the runnable tour (mvn -q -pl crypto-core compile exec:java)
+        │   ├── common/             Bytes, CryptoException
+        │   ├── hash/
+        │   │   ├── nonkeyed/       HashFunction
+        │   │   │   └── md5/  sha1/  sha2/  sha3/  keccak/  blake2/  blake3/  ripemd160/  sm3/  crc32/  murmur3/
+        │   │   ├── keyed/          MacFunction
+        │   │   │   └── hmac/  poly1305/  blake2/  blake3/  cmac/  gmac/  kmac/  siphash/  hkdf/
+        │   │   └── password/       PasswordHasher, PhcString, DictionaryAttack
+        │   │   └── argon2/  scrypt/  bcrypt/  pbkdf2/
+        │   └── symmetric/          SymmetricCipher, AeadCipher, BlockCipherGcm, SecretKeyStore
+        │   ├── aes/                AesKeys, AesFromScratch, AesBlock
+        │   │   └── ecb/  cbc/  cfb/  ofb/  ctr/  gcm/  gcmsiv/  ccm/  xts/  siv/  kw/
+        │   ├── chacha20/           ChaCha20, Poly1305 AEAD, XChaCha20
+        │   ├── salsa20/            XSalsa20-Poly1305, NaCl's secretbox
+        │   ├── ascon/  camellia/  sm4/  twofish/
+        │   └── rc4/  des/  tripledes/  blowfish/
+        └── test/java/com/org/learning/crypto/
+            └── …                   mirrors main: a test class per class, plus three contract tests
 ```
 
 <a id="references"></a>
