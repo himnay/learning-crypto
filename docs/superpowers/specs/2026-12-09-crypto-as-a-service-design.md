@@ -1,7 +1,7 @@
 # Crypto-as-a-Service (CaaS): design
 
 - **Date:** 2026-12-09
-- **Status:** draft, waiting for the owner's approval
+- **Status:** approved by the owner. §5.4 revised on 2026-12-10, when the owner asked for JWE-style tokens
 - **Labels used below:** **(decided)** means the owner decided it during brainstorming. **(call)** means the
   designer chose it and it is open to change; it is not something the owner agreed to.
 
@@ -203,22 +203,36 @@ An explicit target must belong to the same application, be Active and have the s
 for `reencrypt`, Wrap/Unwrap for `rewrap`). Its profile may differ, so data can move from AES-128-GCM to
 AES-256-GCM, for example **(call)**.
 
-### 5.4 Tokens: ciphertexts, signatures, encrypted DEKs **(call)**
+### 5.4 Tokens: ciphertexts, signatures, encrypted DEKs **(decided 2026-12-10: unsigned JWE-style `header.payload`; details are calls)**
 
-Every output a caller must hand back later is a self-describing string:
+Every output a caller must hand back later is a compact, JWE-style token in two parts, both base64url without
+padding **(decided)**:
 
 ```
-caas:v1:<alias>:<base64url, no padding>
+<header>.<payload>
+eyJ2IjoxLCJhbGciOiJBRVMyNTYtR0NNIiwia2lkIjoiMjAyNjEyMDkxNzEwNTA4NDcifQ.<payload>
+header decoded: {"v":1,"alg":"AES256-GCM","kid":"20261209171050847"}
 ```
 
-- For an AEAD, the payload is the library's message (`nonce ‖ ciphertext ‖ tag`). For HMAC it is the tag. For
-  an encrypted DEK it is the AES-KW output.
-- Decrypt, verify and unwrap read the alias from the token, so callers never track which key was used.
-  Rotation works the same way.
-- For AEADs, the header `caas:v1:<alias>` is bound into the associated data, together with any caller AAD, so
-  a token cannot be relabelled. The exact encoding is left to the builder but must be unambiguous, for example
-  length-prefixed.
-- Aliases are digits only, so `:` can't be ambiguous. `v1` is the token format version.
+- **Header:** a small JSON object holding the format version (`v`), the key's profile (`alg`) and the key alias
+  (`kid`). It tells CaaS everything it needs to decrypt the payload, and it holds nothing secret **(decided:
+  the header carries the decryption information; call: the fields)**.
+- **Payload:** encrypted **(decided)**. For an AEAD it is the library's message, `nonce ‖ ciphertext ‖ tag`. The
+  nonce stays in the payload rather than the header because crypto-core's AEAD classes choose the nonce inside
+  `encrypt` **(call)**. For HMAC the payload is the tag, and for an encrypted DEK it is the AES-KW output: every
+  token has the same shape **(call)**.
+- Decrypt, verify and unwrap read `kid` from the header, so callers never track which key was used. After a
+  rotation, an old token keeps decrypting for as long as CaaS holds its key and §5.3 allows: until the old key's
+  own expiry.
+- The header is unsigned, as the owner asked, but for AEADs it is still protected: the encoded header segment,
+  exactly as sent, is the associated data (as RFC 7516 §5.1 does), followed by any caller AAD, length-prefixed so
+  the split is unambiguous. Any change to the header fails the tag.
+- The header never chooses the key or the algorithm. CaaS loads the key by `kid`, takes the algorithm from the
+  key's stored profile, and rejects a header whose `alg` differs. It accepts only the canonical header it writes
+  itself: no unknown or duplicate fields, no reordering, and a size cap.
+- The per-application rule still holds: a caller can use only tokens whose `kid` belongs to its own application.
+- In Java the token is a record of the two Strings, `CaasToken(header, payload)` **(decided)**.
+- The format is JWE-inspired, not a standard JWE (compact JWE has five parts), so JOSE libraries can't read it.
 
 ### 5.5 REST API **(decided: the operations; call: paths and shapes)**
 

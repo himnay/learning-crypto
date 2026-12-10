@@ -20,7 +20,7 @@
 - **Code style:** records, no Lombok. JdbcClient + Flyway, no JPA. Packages are `com.org.learning.caas.server` and `com.org.learning.caas.console`.
 - **Ports:** the server on 8080. The console on 8081, bound to `127.0.0.1`. Compose Postgres on host port 5434, with database, user and password all `caas`.
 - **Auth:** header `X-API-Key`. The admin key comes from property `caas.admin-api-key` (environment variable `CAAS_ADMIN_API_KEY`). The `dev` profile value is `dev-admin-key`.
-- **Tokens:** `caas:v1:<alias>:<base64url without padding>`. An alias is 17 digits, `yyyyMMddHHmmssSSS` in UTC.
+- **Tokens:** JWE-style `<header>.<payload>`, both base64url without padding (spec §5.4, revised 2026-12-10). The header is the canonical JSON `{"v":1,"alg":"<profile code>","kid":"<alias>"}`. For AEADs the encoded header segment is bound into the associated data. An alias is 17 digits, `yyyyMMddHHmmssSSS` in UTC.
 - **Binary fields:** JSON binary fields are standard base64. A decoded payload over 1048576 bytes is `INVALID_REQUEST`.
 - **Time:**
   - inject `java.time.Clock`;
@@ -438,10 +438,21 @@ class KeyProfileTest {
 **Interfaces:**
 - Consumes: `CaasException` and `ErrorCode.INVALID_REQUEST` (Task 3).
 - Produces:
-  - `record CaasToken(String alias, byte[] payload)` with:
-    - `String encode()`;
-    - `static CaasToken parse(String text)`: trims, then requires `^caas:v1:(\d{17}):([A-Za-z0-9_-]+)$`, otherwise `INVALID_REQUEST`;
-    - `static byte[] associatedData(String alias, byte[] callerAad)`: a 4-byte big-endian length of `utf8("caas:v1:" + alias)`, then those header bytes, then the caller's AAD.
+  - `record CaasToken(String header, String payload)`: the token's two base64url segments, without padding. It has:
+    - `static final int VERSION = 1`;
+    - nested `record Header(String alg, String kid)`. Its compact constructor requires `alg` to match `[A-Z0-9-]{1,32}` and `kid` to match `\d{17}`, and throws `IllegalArgumentException` otherwise. It has:
+      - `String encode()`: base64url of exactly `{"v":1,"alg":"<alg>","kid":"<kid>"}`, with no spaces;
+      - `static Header decode(String segment)`: accepts only that canonical form, and re-encoding must give back the same segment. Anything else is `INVALID_REQUEST`: unknown, missing, reordered or duplicate fields, another version, spaces, or a segment over 512 characters;
+    - `static CaasToken of(Header header, byte[] payload)`;
+    - `static CaasToken parse(String text)`:
+      - null is `INVALID_REQUEST`;
+      - it trims, then requires exactly one `.` with a non-empty, unpadded base64url segment on each side;
+      - it decodes the header with `Header.decode`;
+      - the payload segment must be canonical base64url (re-encoding gives it back) and at most 1,400,000 characters;
+      - anything else is `INVALID_REQUEST`;
+    - `String compact()`, which returns `header + "." + payload`;
+    - `Header decodedHeader()` and `byte[] payloadBytes()`;
+    - `static byte[] associatedData(String encodedHeader, byte[] callerAad)`: a 4-byte big-endian length of the header segment's ASCII bytes, then those bytes, then the caller's AAD.
   - `enum HashAlgorithm { SHA_256, SHA_384, SHA_512, SHA3_256, SHA3_512, BLAKE2B_512, BLAKE3_256; String displayName(); HashFunction function(); static HashAlgorithm fromName(String name) }`:
     - display names are `SHA-256`, `SHA-384`, `SHA-512`, `SHA3-256`, `SHA3-512`, `BLAKE2b-512` and `BLAKE3-256`;
     - the functions are `Sha2.SHA_256`, `Sha2.SHA_384`, `Sha2.SHA_512`, `Sha3.SHA3_256`, `Sha3.SHA3_512`, `new Blake2b(64)` and `new Blake3(32)`;
@@ -454,33 +465,50 @@ class KeyProfileTest {
 
 ```java
 class CaasTokenTest {
+    // {"v":1,"alg":"AES256-GCM","kid":"20261209171050847"} (52 bytes) in base64url without padding, computed with Python
+    static final String HEADER = "eyJ2IjoxLCJhbGciOiJBRVMyNTYtR0NNIiwia2lkIjoiMjAyNjEyMDkxNzEwNTA4NDcifQ";
+    static final CaasToken.Header AES = new CaasToken.Header("AES256-GCM", "20261209171050847");
+
+    static String b64url(String json) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(Bytes.utf8(json));
+    }
+
     @Test
-    void encodesPrefixAliasAndUnpaddedBase64Url() {
-        assertThat(new CaasToken("20261209171050847", new byte[] {(byte) 0xfb, (byte) 0xff}).encode())
-                .isEqualTo("caas:v1:20261209171050847:-_8");
+    void headerIsCanonicalJsonInUnpaddedBase64Url() {
+        assertThat(AES.encode()).isEqualTo(HEADER);
+    }
+
+    @Test
+    void compactFormIsHeaderDotPayload() {
+        assertThat(CaasToken.of(AES, new byte[] {(byte) 0xfb, (byte) 0xff}).compact()).isEqualTo(HEADER + ".-_8");
     }
 
     @Test
     void parseTrimsSurroundingWhitespace() {
-        CaasToken t = CaasToken.parse("  caas:v1:20261209171050847:-_8\n");
-        assertThat(t.alias()).isEqualTo("20261209171050847");
-        assertThat(t.payload()).isEqualTo(new byte[] {(byte) 0xfb, (byte) 0xff});
+        CaasToken t = CaasToken.parse("  " + HEADER + ".-_8\n");
+        assertThat(t.decodedHeader()).isEqualTo(AES);
+        assertThat(t.payloadBytes()).isEqualTo(new byte[] {(byte) 0xfb, (byte) 0xff});
     }
 
     @Test
     void rejectsMalformedTokens() {
-        for (String bad : List.of("", "vault:v1:x", "caas:v2:20261209171050847:AA", "caas:v1:abc:AA",
-                "caas:v1:20261209171050847:", "caas:v1:20261209171050847:AA==")) {
+        for (String bad : Arrays.asList(null, "", "caas:v1:20261209171050847:AA", HEADER, HEADER + ".", ".AA",
+                HEADER + ".AA.AA", HEADER + ".AA==", HEADER + ".A A", HEADER + ".-_9",
+                b64url("{\"v\":2,\"alg\":\"AES256-GCM\",\"kid\":\"20261209171050847\"}") + ".AA",
+                b64url("{\"v\":1,\"alg\":\"AES256-GCM\",\"kid\":\"20261209171050847\",\"x\":1}") + ".AA",
+                b64url("{\"v\":1,\"alg\":\"AES256-GCM\",\"alg\":\"AES128-GCM\",\"kid\":\"20261209171050847\"}") + ".AA",
+                b64url("{\"kid\":\"20261209171050847\",\"v\":1,\"alg\":\"AES256-GCM\"}") + ".AA",
+                b64url("{\"v\":1, \"alg\":\"AES256-GCM\",\"kid\":\"20261209171050847\"}") + ".AA",
+                b64url("{\"v\":1,\"alg\":\"AES256-GCM\",\"kid\":\"abc\"}") + ".AA")) {
             assertThatThrownBy(() -> CaasToken.parse(bad)).isInstanceOfSatisfying(CaasException.class,
                     e -> assertThat(e.code()).isEqualTo(ErrorCode.INVALID_REQUEST));
         }
     }
 
     @Test
-    void associatedDataIsLengthPrefixedHeaderThenCallerAad() {
-        byte[] header = Bytes.utf8("caas:v1:20261209171050847");
-        assertThat(CaasToken.associatedData("20261209171050847", Bytes.utf8("ctx")))
-                .isEqualTo(Bytes.concat(new byte[] {0, 0, 0, 25}, header, Bytes.utf8("ctx")));
+    void associatedDataIsLengthPrefixedHeaderSegmentThenCallerAad() {
+        assertThat(CaasToken.associatedData(HEADER, Bytes.utf8("ctx")))
+                .isEqualTo(Bytes.concat(new byte[] {0, 0, 0, 70}, Bytes.utf8(HEADER), Bytes.utf8("ctx")));
     }
 }
 
@@ -1059,7 +1087,9 @@ class AdminKeyApiTest extends IntegrationTest {
     - the alias is missing or belongs to another app → `KEY_NOT_FOUND`;
     - the profile's usage is wrong → `WRONG_KEY_USAGE`;
     - `!KeyLifecycle.allows(status, direction)` → Grace gives `KEY_ROTATED` with property `replacementAlias = keyService.chainHead(alias)`, Expired gives `KEY_EXPIRED`, Disabled gives `KEY_DISABLED`.
-  - Encryption uses AAD `CaasToken.associatedData(alias, aad)`. A crypto-core `CryptoException` during decryption becomes `DECRYPTION_FAILED`. `reencrypt` decrypts as the source, then encrypts under the target, which is `targetAlias` or else `chainHead(source)`, checked with PROTECT and `ENCRYPT_DECRYPT`.
+  - Encryption builds `CaasToken.Header(profile.code(), alias)` and uses AAD `CaasToken.associatedData(header.encode(), aad)`. Decryption recomputes the AAD from the token's own header segment.
+  - The header never picks the key or the algorithm. The key comes from `kid` and the algorithm from the key's stored profile. A header `alg` that differs from that profile is `DECRYPTION_FAILED`, checked after the three rules above.
+  - A crypto-core `CryptoException` during decryption becomes `DECRYPTION_FAILED`. `reencrypt` decrypts as the source, then encrypts under the target, which is `targetAlias` or else `chainHead(source)`, checked with PROTECT and `ENCRYPT_DECRYPT`.
   - `final class Base64Fields`:
     - `static final int MAX_BYTES = 1_048_576`;
     - `static byte[] required(String field, String value)`: null → `INVALID_REQUEST` "`<field>` is required"; bad base64 → "`<field>` is not valid base64"; too big → "`<field>` exceeds 1048576 bytes";
@@ -1098,7 +1128,8 @@ class EncryptDecryptApiTest extends IntegrationTest {
                         json("{'keyAlias':'%s','plaintext':'aGVsbG8=','aad':'Y3R4'}".formatted(alias)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.keyAlias").value(alias))
                 .andReturn().getResponse().getContentAsString(), "$.ciphertext");
-        assertThat(token).matches("caas:v1:" + alias + ":[A-Za-z0-9_-]+");
+        assertThat(token).matches("[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+");
+        assertThat(CaasToken.parse(token).decodedHeader()).isEqualTo(new CaasToken.Header(profile, alias));
         decrypt(app, token, "Y3R4").andExpect(status().isOk())
                 .andExpect(jsonPath("$.keyAlias").value(alias)).andExpect(jsonPath("$.plaintext").value("aGVsbG8="));
     }
@@ -1111,13 +1142,16 @@ class EncryptDecryptApiTest extends IntegrationTest {
     }
 
     @Test
-    void wrongAadTamperingOrRelabellingIs422() throws Exception {
+    void wrongAadTamperedPayloadOrEditedHeaderIs422() throws Exception {
         var app = fixtures.registerApp();
         String k1 = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
         String k2 = fixtures.createKey(app.id(), "AES256-GCM", "DEV", 1);
         String token = fixtures.encrypt(app, k1, "aGVsbG8=");
+        byte[] payload = CaasToken.parse(token).payloadBytes();
+        String relabelled = CaasToken.of(new CaasToken.Header("AES256-GCM", k2), payload).compact();
+        String wrongAlg = CaasToken.of(new CaasToken.Header("AES128-GCM", k1), payload).compact();
         for (ResultActions r : List.of(decrypt(app, token, "b3RoZXI="), decrypt(app, ApiFixtures.tamper(token), null),
-                decrypt(app, token.replace(k1, k2), null))) {
+                decrypt(app, relabelled, null), decrypt(app, wrongAlg, null))) {
             r.andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("DECRYPTION_FAILED"));
         }
     }
@@ -1269,6 +1303,7 @@ class EncryptDecryptApiTest extends IntegrationTest {
     - `byte[] hash(String algorithm, byte[] data)`.
   - Records `Verified(String alias, boolean valid)` and `DataKey(String alias, byte[] plaintextKey, CaasToken encryptedKey)`.
   - Verifying uses `MacFunction.verify`, which is constant-time. A mismatch is `valid: false`, not an error.
+  - Signatures and encrypted DEKs use the same `CaasToken` shape: `Header(profile.code(), alias)`, with the HMAC tag or the AES-KW output as the payload. The MAC covers the message only (plain HMAC). A signature whose header `alg` differs from the key's profile verifies as `valid: false`; an encrypted DEK whose header `alg` differs is `DECRYPTION_FAILED`.
   - `CryptoDtos` gains:
     - `SignRequest(String keyAlias, String message)` and `SignatureResponse(String keyAlias, String signature)`;
     - `VerifyRequest(String message, String signature)` and `VerifyResponse(String keyAlias, boolean valid)`;
@@ -1293,7 +1328,7 @@ class SignDataKeyHashApiTest extends IntegrationTest {
         String alias = fixtures.createKey(app.id(), profile, "DEV", 1);
         String sig = read(fixtures.post("/api/v1/crypto/sign", app.apiKey(),
                 json("{'keyAlias':'%s','message':'aGVsbG8='}".formatted(alias))).andExpect(status().isOk()), "$.signature");
-        assertThat(sig).startsWith("caas:v1:" + alias + ":");
+        assertThat(CaasToken.parse(sig).decodedHeader()).isEqualTo(new CaasToken.Header(profile, alias));
         fixtures.post("/api/v1/crypto/verify", app.apiKey(), json("{'message':'aGVsbG8=','signature':'%s'}".formatted(sig)))
                 .andExpect(jsonPath("$.valid").value(true)).andExpect(jsonPath("$.keyAlias").value(alias));
         fixtures.post("/api/v1/crypto/verify", app.apiKey(), json("{'message':'aGVsbG8h','signature':'%s'}".formatted(sig)))
@@ -1329,7 +1364,8 @@ class SignDataKeyHashApiTest extends IntegrationTest {
         String kek = fixtures.createKey(app.id(), "AES256-KW", "PROD", 2);
         var dflt = fixtures.post("/api/v1/crypto/datakey", app.apiKey(), json("{'keyAlias':'%s'}".formatted(kek))).andExpect(status().isOk());
         assertThat(Base64.getDecoder().decode(read(dflt, "$.plaintextKey"))).hasSize(32);
-        assertThat(CaasToken.parse(read(dflt, "$.encryptedKey")).payload()).hasSize(40);
+        assertThat(CaasToken.parse(read(dflt, "$.encryptedKey")).payloadBytes()).hasSize(40);
+        assertThat(CaasToken.parse(read(dflt, "$.encryptedKey")).decodedHeader()).isEqualTo(new CaasToken.Header("AES256-KW", kek));
         var small = fixtures.post("/api/v1/crypto/datakey", app.apiKey(), json("{'keyAlias':'%s','keyBits':128}".formatted(kek)));
         assertThat(Base64.getDecoder().decode(read(small, "$.plaintextKey"))).hasSize(16);
         fixtures.post("/api/v1/crypto/datakey", app.apiKey(), json("{'keyAlias':'%s','keyBits':192}".formatted(kek)))
@@ -1827,6 +1863,7 @@ The new §14 covers:
 - what CaaS is, and why services don't hold keys;
 - a Mermaid flowchart: services and the console call caas-server, which uses Postgres and the master-key file;
 - the API table from spec §5.5;
+- the token format from spec §5.4: `header.payload`, an example token from the smoke run with its decoded header, why the header is bound into the AEAD tag, and why an old alias keeps decrypting until its own expiry;
 - rotation and grace, with the status matrix from spec §5.3 and the warning that data must be re-encrypted before the old key's expiry;
 - the warning that losing `~/.caas/master-key.p12` loses every key;
 - how to run it, using the commands from Step 2.
