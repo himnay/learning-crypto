@@ -78,7 +78,14 @@ Tests check all of them against the official test vectors.
 11. 💥 [Attack demo index](#attacks)
 12. 🧪 [Testing and test vectors](#testing)
 13. 📁 [Project structure](#project-structure)
-14. 📚 [References](#references)
+14. 🏦 [Crypto-as-a-Service (CaaS)](#caas)
+    - 14.1 [What is CaaS, and why don't services hold their keys?](#caas-why)
+    - 14.2 [How is it put together?](#caas-architecture)
+    - 14.3 [What does the API offer?](#caas-api)
+    - 14.4 [What does a CaaS token look like?](#caas-tokens)
+    - 14.5 [How do rotation and grace work?](#caas-rotation)
+    - 14.6 [How do I run it?](#caas-run)
+15. 📚 [References](#references)
 
 <a id="overview"></a>
 ## <span style="color:hsl(278,80%,58%)">1. 🎯 <a name="h-01-overview"><img src="images/icons/heading/README/01-overview.svg" height="36" align="middle" alt="Overview"></a></span>
@@ -136,6 +143,8 @@ flowchart LR
 | Maven | 3.9.16 | Build. The enforcer plugin requires Java ≥ 27 and Maven ≥ 3.9 |
 | JUnit Jupiter | 6.1.3 | Tests, including parameterized known-answer tests |
 | AssertJ | 3.27.7 | Fluent assertions |
+| Spring Boot | 4.1.2 | caas-server and caas-console ([§14](#caas)): Spring MVC, Thymeleaf, JDBC, Flyway; springdoc-openapi 3.2.0 for Swagger UI |
+| PostgreSQL | 19, in Docker | CaaS data: applications and wrapped keys. The tests start their own with Testcontainers 2.0.5 |
 | GitHub Actions | `.github/workflows/ci.yml` | Runs `mvn -B verify` on Temurin 27 |
 
 Which algorithms the JDK covers, and where Bouncy Castle fills in (as of JDK 27):
@@ -174,11 +183,12 @@ Which algorithms the JDK covers, and where Bouncy Castle fills in (as of JDK 27)
 <a id="quick-start"></a>
 ## <span style="color:hsl(331,80%,58%)">3. 🚀 <a name="h-03-quick-start"><img src="images/icons/heading/README/03-quick-start.svg" height="36" align="middle" alt="Quick start"></a></span>
 
-You need JDK 27 or later and Maven 3.9 or later.
+You need JDK 27 or later and Maven 3.9 or later. The CaaS modules' tests also need Docker, for Testcontainers.
 
 ```bash
 git clone https://github.com/himnay/learning-crypto.git && cd learning-crypto
-mvn verify                                                  # compile with -Xlint:all, run all 514 tests (~4 s)
+mvn verify                                                  # compile with -Xlint:all, run all 668 tests (needs Docker)
+mvn -q -pl crypto-core verify                               # the library alone: 514 tests in ~4 s
 mvn -q -pl crypto-core compile exec:java                    # CryptoTour: every algorithm and attack, printed
 mvn -q -pl crypto-core test -Dtest=PaddingOracleAttackTest  # one test class
 mvn -q -pl crypto-core test -Dtest='Aes*Test'               # one family
@@ -1641,7 +1651,7 @@ sequenceDiagram
   BASE64URL(protected header) . BASE64URL(encrypted key) . BASE64URL(IV) . BASE64URL(ciphertext) . BASE64URL(tag)
   ```
 
-- ***The design below gives every message its own random data key***, the content encryption key (CEK). The message is encrypted with AES-256-GCM under the CEK, and the CEK is wrapped with AES Key Wrap under a long-lived key named by `kid`. In JWE terms that's `alg: A256KW` with `enc: A256GCM` ([RFC 7518](https://www.rfc-editor.org/rfc/rfc7518)). It's also the token format planned for this repo's crypto-as-a-service app.
+- ***The design below gives every message its own random data key***, the content encryption key (CEK). The message is encrypted with AES-256-GCM under the CEK, and the CEK is wrapped with AES Key Wrap under a long-lived key named by `kid`. In JWE terms that's `alg: A256KW` with `enc: A256GCM` ([RFC 7518](https://www.rfc-editor.org/rfc/rfc7518)). It's also the token format of this repo's crypto-as-a-service app ([§14](#caas)).
 - ***A real token***, made by the snippet below with a throwaway key, encrypting the 17-byte message `order 42: 3 books`:
 
   ```text
@@ -1877,6 +1887,17 @@ learning-crypto/
 ├── pom.xml                         parent: modules, shared properties, plugin versions, enforcer
 ├── .github/workflows/ci.yml        mvn -B verify on Temurin 27
 ├── docs/superpowers/               design specs and implementation plans
+├── docker-compose.yml              Postgres for running CaaS locally, on port 5437
+├── caas-server/                    CaaS REST API (Spring Boot): tokens, keys, Swagger UI, Flyway, Postgres
+│   └── src/main/java/com/org/learning/caas/server/
+│       ├── api/                    the crypto and admin controllers
+│       ├── domain/                 key profiles and lifecycle, aliases, JWE and JWS tokens
+│       ├── service/  persistence/  security/  keystore/  error/  config/
+│       └── dev/                    demo applications and keys for the dev profile
+├── caas-console/                   CaaS admin console (Spring Boot, Thymeleaf), on localhost:8081
+│   └── src/main/
+│       ├── java/…/console/         client/ for the admin API, web/ for the pages
+│       └── resources/templates/    Key inventory, key detail, rotation, applications
 └── crypto-core/                    the library (Spring-free; CaaS builds on it)
     ├── pom.xml                     Bouncy Castle 1.87, JUnit 6, AssertJ, exec plugin (the tour)
     └── src/
@@ -1901,13 +1922,203 @@ learning-crypto/
             └── …                   mirrors main: a test class per class, plus three contract tests
 ```
 
+<a id="caas"></a>
+## <span style="color:hsl(240,70%,65%)">14. 🏦 <a name="h-14-crypto-as-a-service"><img src="images/icons/heading/README/14-crypto-as-a-service.svg" height="36" align="middle" alt="Crypto-as-a-Service (CaaS)"></a></span>
+
+Two Spring Boot apps turn the library into a small key service. `caas-server` keeps every key and does the cryptography behind a REST API. `caas-console` is a web page where an operator registers applications and creates, rotates, disables and enables their keys.
+
+<a id="caas-why"></a>
+### <span style="color:hsl(20,80%,58%)">14.1 What is CaaS, and why don't services hold their keys?</span>
+
+- ***A key held by every service ends up in every service's heap dumps, config files and backups.*** With CaaS, keys stay in one place. Each service gets an API key of its own and asks CaaS to `encrypt`, `decrypt`, `sign`, `verify`, `hash` or make a data key, naming the key by its alias. It never sees key material.
+- ***What comes back is a token the service stores as it is.*** A ciphertext names the key that made it, so the service tracks no keys, and a key can be rotated without changing any caller. [§10.3](#self-describing-ciphertext) explains the idea.
+- ***Two secrets leave CaaS, by design.*** `datakey` returns a plaintext data key next to its encrypted form, for envelope encryption: the service encrypts large data locally and stores only the encrypted key. And registering an application shows its API key once. No other response, and no log line, contains key material, a plaintext or a full API key.
+- ***It has limits.*** The master key sits in a PKCS12 file, not in an HSM or a cloud KMS. "Sign" means HMAC: there is no asymmetric cryptography. The console has no login, so it listens on localhost only.
+
+<a id="caas-architecture"></a>
+### <span style="color:hsl(80,80%,50%)">14.2 How is it put together?</span>
+
+```mermaid
+flowchart LR
+    svc(["Your services"]) -- "crypto API<br/>application API key" --> server
+    op(["Operator"]) --> console(["caas-console<br/>localhost:8081"])
+    console -- "admin API<br/>admin API key" --> server(["caas-server<br/>localhost:8080, Swagger UI"])
+    server --> pg[("PostgreSQL<br/>applications and wrapped keys")]
+    server --> mk(["~/.caas/master-key.p12<br/>the master key"])
+    server --> core(["crypto-core<br/>AesGcm, AesKeyWrap, Hmac, hashes"])
+```
+
+- ***Keys are stored wrapped.*** A key's material is wrapped with AES Key Wrap under the master key before it reaches Postgres. It's unwrapped only for one operation, then zeroed.
+- ***API keys are stored as a SHA-256 hash and a 12-character prefix.*** So the database can't give them away, and the console can still tell them apart.
+- ***crypto-core is unchanged and still Spring-free.*** caas-server uses its `AesGcm`, `AesKeyWrap`, `Hmac` and hash classes.
+
+<a id="caas-api"></a>
+### <span style="color:hsl(300,70%,60%)">14.3 What does the API offer?</span>
+
+The **crypto API** takes an application's API key in the `X-API-Key` header. Binary fields are standard base64. Another application's alias answers 404, the same as an unknown alias, so aliases can't be probed.
+
+| Call | Body | Result |
+|---|---|---|
+| `POST /api/v1/crypto/encrypt` | `keyAlias`, `plaintext`, `aad?` | `keyAlias`, `ciphertext` (a JWE) |
+| `POST /api/v1/crypto/decrypt` | `ciphertext`, `aad?` | `keyAlias`, `plaintext` |
+| `POST /api/v1/crypto/reencrypt` | `ciphertext`, `aad?`, `targetKeyAlias?` | `keyAlias`, `ciphertext` |
+| `POST /api/v1/crypto/sign` | `keyAlias`, `message` | `keyAlias`, `signature` (a detached JWS) |
+| `POST /api/v1/crypto/verify` | `message`, `signature` | `keyAlias`, `valid` (a mismatch is `valid: false`, not an error) |
+| `POST /api/v1/crypto/datakey` | `keyAlias` (an `AES256-KW` key), `keyBits?` (128 or 256) | `keyAlias`, `plaintextKey`, `encryptedKey` |
+| `POST /api/v1/crypto/datakey/decrypt` | `encryptedKey` | `keyAlias`, `plaintextKey` |
+| `POST /api/v1/crypto/datakey/rewrap` | `encryptedKey`, `targetKeyAlias?` | `keyAlias`, `encryptedKey` |
+| `POST /api/v1/crypto/hash` | `algorithm` (SHA-256, SHA-384, SHA-512, SHA3-256, SHA3-512, BLAKE2b-512 or BLAKE3-256), `data` | `algorithm`, `digest` (hex) |
+| `POST /api/v1/crypto/decode` | `token` (a JWE) | its five parts; no key is used |
+| `GET /api/v1/keys`, `GET /api/v1/keys/{alias}` | | the caller's own keys, with their status and `rotatedTo` |
+
+The **admin API** takes the admin API key. The console uses it:
+
+| Call | Purpose |
+|---|---|
+| `POST /api/v1/admin/apps` | Register an application (`name`, `owner`, `description?`). The answer holds its API key, once |
+| `GET /api/v1/admin/apps`, `GET /api/v1/admin/apps/{appId}` | Applications, with key counts by status |
+| `POST /api/v1/admin/apps/{appId}/keys` | Create a key (`profile`, `environment`, `validityYears`, `description?`) |
+| `GET /api/v1/admin/apps/{appId}/keys?environment=&status=&profile=` | The key inventory, most recently changed first |
+| `GET /api/v1/admin/keys/{alias}` | One key, with its rotation chain |
+| `POST /api/v1/admin/keys/{alias}/rotate` | Rotate (`validityYears?`). The answer is the new key |
+| `POST /api/v1/admin/keys/{alias}/disable`, `/enable` | Emergency stop, and its undo |
+
+A key's profile fixes what it does:
+
+| Profile | Format | Usage | Token |
+|---|---|---|---|
+| `JWE-A128KW`, `JWE-A256KW` | AES 128, AES 256 | Encrypt, Decrypt | JWE with `typ` `caas-ciphertext` |
+| `HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512` | HMAC 256, 384, 512 | Sign, Verify | detached JWS with `typ` `caas-sig` |
+| `AES256-KW` | AES 256 | Wrap key, Unwrap key | JWE with `typ` `caas-dek`, for data keys |
+
+A key also has an environment (`DEV`, `SIT`, `UAT` or `PROD`) and a validity of 1 or 2 years. Its alias is its creation time in UTC, `yyyyMMddHHmmssSSS`, such as `20261210202518498`.
+
+<a id="caas-tokens"></a>
+### <span style="color:hsl(165,80%,45%)">14.4 What does a CaaS token look like?</span>
+
+- ***A ciphertext is a standard JWE*** ([RFC 7516](https://www.rfc-editor.org/rfc/rfc7516)) in compact form: five base64url parts. This one came from a run of the stack, encrypting the 5 bytes `hello`:
+
+  ```text
+  eyJhbGciOiJBMjU2S1ciLCJlbmMiOiJBMjU2R0NNIiwia2lkIjoiMjAyNjEyMTAyMDI1MTg0OTgiLCJ0eXAiOiJjYWFzLWNpcGhlcnRleHQifQ.6-6D7Fm5Pu90smyxTkFIMlrYgjJgOBYCkL37gWti1m3CBmtR80QRiA.TSXIfehJXw0sPsZL.54BYUy8.DvOo5T5652zx3_i5GOBiMA
+  ```
+
+  `POST /api/v1/crypto/decode` takes it apart without any key, because nothing in a token is secret:
+
+  ```json
+  {"decoded":[{"alg":"A256KW","enc":"A256GCM","kid":"20261210202518498","typ":"caas-ciphertext"},
+    "hex:ebee83ec59b93eef74b26cb14e4148325ad882326038160290bdfb816b62d66dc2066b51f3441188",
+    "hex:4d25c87de8495f0d2c3ec64b",
+    "hex:e78058532f",
+    "hex:0ef3a8e53e7ae76cf1dff8b918e06230"]}
+  ```
+
+  In order, the parts are:
+  - the protected header;
+  - the wrapped content-encryption key (40 bytes);
+  - the IV (12 bytes);
+  - the ciphertext (5 bytes, as long as `hello`);
+  - the GCM tag (16 bytes).
+
+  The header holds exactly `alg`, `enc`, `kid` and `typ`, and a token whose header holds anything else is refused.
+- ***Every token gets a key of its own.*** CaaS makes a fresh random 256-bit content-encryption key (CEK) for each token and encrypts the data under it with AES-256-GCM (`enc` `A256GCM`). It then wraps the CEK with AES Key Wrap under the key that `kid` names (`alg` `A256KW`, or `A128KW` for a 128-bit key). Key Wrap uses no nonce, so a long-lived key never meets AES-GCM's limit on random nonces. And each CEK encrypts exactly one message.
+- ***Decrypting checks the token in a fixed order.*** The header never chooses the algorithm: `alg` and `enc` must equal what the key's stored profile produces.
+  1. the size cap
+  2. exactly five segments
+  3. strict base64url, without padding
+  4. the segment sizes
+  5. the header, exactly as CaaS writes it
+  6. `typ` matches the call
+  7. the key that `kid` names exists and belongs to the caller; otherwise it's the same 404 as for an unknown alias
+  8. the key's usage
+  9. the key's status allows decrypting
+  10. `alg` and `enc` match the key's profile
+  11. unwrap the CEK
+  12. decrypt with AES-GCM
+
+  A failed unwrap and a failed tag give the same `DECRYPTION_FAILED`.
+- ***A signature is a detached JWS*** ([RFC 7515](https://www.rfc-editor.org/rfc/rfc7515), Appendix F): a header, an empty payload and the HMAC. The HMAC covers the header and the message, so it binds `kid` and `alg`. `verify` takes the message and the token:
+
+  ```text
+  eyJhbGciOiJIUzI1NiIsImtpZCI6IjIwMjYxMjEwMjAyNTE4ODU4IiwidHlwIjoiY2Fhcy1zaWcifQ..ccjaGK0uIfvHBCGubTT5EX2j0dIfD27lKT-4tP7psM4
+  header: {"alg":"HS256","kid":"20261210202518858","typ":"caas-sig"}
+  ```
+
+- ***A data key is a JWE too***, with `typ` `caas-dek`, under an `AES256-KW` key. Each call accepts only its own `typ`. So an encrypted data key can't be passed to `decrypt`, and a ciphertext can't be passed to `datakey/decrypt`.
+- ***Rotation works through `kid`.*** An old token names its old key, which keeps decrypting until its own expiry date ([§14.5](#caas-rotation)). Vault, Cloud KMS, Tink and AWS KMS solve the same problem in their own ways ([§10.4](#vendor-ciphertexts)).
+- ***The tokens are standard.*** A test decrypts a CaaS JWE with [Nimbus JOSE+JWT](https://connect2id.com/products/nimbus-jose-jwt), given the key.
+
+<a id="caas-rotation"></a>
+### <span style="color:hsl(45,80%,50%)">14.5 How do rotation and grace work?</span>
+
+- ***Rotating makes a new alias.*** The new key gets the same application, profile and environment, and it becomes Active. The old key goes into Grace but keeps its own expiry date, so several aliases can exist side by side. The console shows the old key's row as `Grace → 20261210202543466`, naming its successor.
+- ***Status is worked out from the key and the clock***, and never stored, so nothing has to run on a schedule. Expired wins over Disabled, Disabled over Grace, and Grace over Active:
+
+  | Status | encrypt, sign, `datakey` | decrypt, verify, `datakey/decrypt` | source of `reencrypt`, `rewrap` | target of `reencrypt`, `rewrap` |
+  |---|---|---|---|---|
+  | Active | yes | yes | yes | yes |
+  | Grace | **no**: `KEY_ROTATED`, naming the new alias | yes | yes | no |
+  | Expired | no | no | no | no |
+  | Disabled | no | no | no | no |
+
+- ***A caller of a rotated key learns its successor from the error.*** This answer came from a run of the stack:
+
+  ```json
+  {"status":409,"code":"KEY_ROTATED","detail":"key 20261210202518498 was rotated; use 20261210202543466","replacementAlias":"20261210202543466"}
+  ```
+
+- ***Rotation due*** marks an Active key with 90 days or fewer left. The console shows it as a badge, and the API as `rotationDue`.
+
+> [!WARNING]
+> Data still encrypted under a key on that key's expiry day can never be decrypted again. Move it before then: `reencrypt` moves ciphertexts to the newest key, and `datakey/rewrap` does the same for encrypted data keys. Both follow the `rotatedTo` chain, and the plaintext never leaves CaaS. The console shows the date each Grace key stops working.
+
+> [!WARNING]
+> Every key in the database is wrapped under the master key in `~/.caas/master-key.p12`, and `CAAS_MASTER_KEYSTORE` can move that file elsewhere. If you lose the file or its password, you lose every key, and with them all the data encrypted under them. Back it up, away from the database backups. Outside the dev profile, caas-server won't start without `CAAS_MASTER_KEYSTORE_PASSWORD` and `CAAS_ADMIN_API_KEY`.
+
+<a id="caas-run"></a>
+### <span style="color:hsl(260,60%,65%)">14.6 How do I run it?</span>
+
+You need Docker, as well as JDK 27 and Maven. From the repository root:
+
+```bash
+docker compose up -d                       # PostgreSQL on localhost:5437
+mvn -q -DskipTests package
+java -jar caas-server/target/caas-server.jar --spring.profiles.active=dev &
+java -jar caas-console/target/caas-console.jar --spring.profiles.active=dev &
+```
+
+From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both with the active profile `dev`.
+
+- ***The console is at http://localhost:8081.*** It opens on the Key inventory of the application you used last, or else of the newest one. **Switch application ▾**, beside the tabs, leads to the others. **Applications**, in the header, lists them all and has **Register application**.
+- ***Swagger UI is at http://localhost:8080/swagger-ui.html***, where you can try every call.
+- ***The dev profile*** sets the admin API key to `dev-admin-key`, and creates the master key at `~/.caas/master-key.p12` on its first start.
+- ***It also fills an empty database with demo data.***
+  - The applications are demo-orders, with 2 keys, and demo-payments, with 9 keys across DEV, SIT, UAT and PROD, dated over the last six weeks. One key is in Grace and one is disabled.
+  - demo-payments' API key is `caas_dev-demo-key`. To call `encrypt` from Swagger UI, choose **Authorize**, enter that key, and use one of demo-payments' Active keys.
+  - A database that already has applications gets no demo data.
+
+> [!CAUTION]
+> Keep the dev profile on your own machine. Its admin key, demo API key and keystore password are all in this repository, and caas-server listens on every network interface.
+
+The same story with curl (it needs [jq](https://jqlang.org/)):
+
+```bash
+A='-H X-API-Key:dev-admin-key -H Content-Type:application/json'
+APP=$(curl -s $A -d '{"name":"smoke","owner":"me"}' localhost:8080/api/v1/admin/apps)
+KEY=$(echo "$APP" | jq -r .apiKey); ID=$(echo "$APP" | jq -r .id)
+ALIAS=$(curl -s $A -d '{"profile":"JWE-A256KW","environment":"DEV","validityYears":1}' localhost:8080/api/v1/admin/apps/$ID/keys | jq -r .alias)
+TOKEN=$(curl -s -H "X-API-Key: $KEY" -H Content-Type:application/json -d "{\"keyAlias\":\"$ALIAS\",\"plaintext\":\"aGVsbG8=\"}" localhost:8080/api/v1/crypto/encrypt | jq -r .ciphertext)
+curl -s -H "X-API-Key: $KEY" -H Content-Type:application/json -d "{\"ciphertext\":\"$TOKEN\"}" localhost:8080/api/v1/crypto/decrypt | jq -r .plaintext   # aGVsbG8=
+```
+
+To stop the apps, run `kill %1 %2`. `docker compose down` stops Postgres and keeps its data. `docker compose down -v` also deletes the database, and every key in it. `mvn verify` doesn't use this database: the CaaS tests start their own with Testcontainers.
+
 <a id="references"></a>
-## <span style="color:hsl(285,80%,58%)">14. 📚 <a name="h-14-references"><img src="images/icons/heading/README/14-references.svg" height="36" align="middle" alt="References"></a></span>
+## <span style="color:hsl(285,80%,58%)">15. 📚 <a name="h-15-references"><img src="images/icons/heading/README/15-references.svg" height="36" align="middle" alt="References"></a></span>
 
 Standards:
 
 - NIST [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) (SHA-1, SHA-2) · [FIPS 202](https://csrc.nist.gov/pubs/fips/202/final) (SHA-3) · [FIPS 197](https://csrc.nist.gov/pubs/fips/197/final) (AES) · [SP 800-38A](https://csrc.nist.gov/pubs/sp/800/38/a/final) (modes) · [SP 800-38B](https://csrc.nist.gov/pubs/sp/800/38/b/upd1/final) (CMAC) · [SP 800-38C](https://csrc.nist.gov/pubs/sp/800/38/c/upd1/final) (CCM) · [SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38/d/final) (GCM) · [SP 800-38E](https://csrc.nist.gov/pubs/sp/800/38/e/final) (XTS) · [SP 800-38F](https://csrc.nist.gov/pubs/sp/800/38/f/final) (key wrap) · [SP 800-131A Rev. 2](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final) (algorithm transitions) · [SP 800-185](https://csrc.nist.gov/pubs/sp/800/185/final) (KMAC) · [SP 800-232](https://csrc.nist.gov/pubs/sp/800/232/final) (Ascon)
-- IETF [RFC 1321](https://www.rfc-editor.org/rfc/rfc1321) (MD5) · [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104) (HMAC) · [RFC 3394](https://www.rfc-editor.org/rfc/rfc3394) (AES key wrap) · [RFC 3713](https://www.rfc-editor.org/rfc/rfc3713) (Camellia) · [RFC 4231](https://www.rfc-editor.org/rfc/rfc4231) (HMAC-SHA-2 vectors) · [RFC 4493](https://www.rfc-editor.org/rfc/rfc4493) (AES-CMAC) · [RFC 5297](https://www.rfc-editor.org/rfc/rfc5297) (AES-SIV) · [RFC 5649](https://www.rfc-editor.org/rfc/rfc5649) (key wrap with padding) · [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869) (HKDF) · [RFC 6229](https://www.rfc-editor.org/rfc/rfc6229) (RC4 vectors) · [RFC 7465](https://www.rfc-editor.org/rfc/rfc7465) (no RC4 in TLS) · [RFC 7516](https://www.rfc-editor.org/rfc/rfc7516) (JWE) · [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518) (JWA: A256KW, A256GCM) · [RFC 7693](https://www.rfc-editor.org/rfc/rfc7693) (BLAKE2) · [RFC 7914](https://www.rfc-editor.org/rfc/rfc7914) (scrypt) · [RFC 8018](https://www.rfc-editor.org/rfc/rfc8018) (PBKDF2) · [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439) (ChaCha20-Poly1305) · [RFC 8452](https://www.rfc-editor.org/rfc/rfc8452) (AES-GCM-SIV) · [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725) (JWT best current practices) · [RFC 8998](https://www.rfc-editor.org/rfc/rfc8998) (SM cipher suites for TLS 1.3) · [RFC 9106](https://www.rfc-editor.org/rfc/rfc9106) (Argon2) · [draft-irtf-cfrg-xchacha-03](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03) (XChaCha20)
+- IETF [RFC 1321](https://www.rfc-editor.org/rfc/rfc1321) (MD5) · [RFC 2104](https://www.rfc-editor.org/rfc/rfc2104) (HMAC) · [RFC 3394](https://www.rfc-editor.org/rfc/rfc3394) (AES key wrap) · [RFC 3713](https://www.rfc-editor.org/rfc/rfc3713) (Camellia) · [RFC 4231](https://www.rfc-editor.org/rfc/rfc4231) (HMAC-SHA-2 vectors) · [RFC 4493](https://www.rfc-editor.org/rfc/rfc4493) (AES-CMAC) · [RFC 5297](https://www.rfc-editor.org/rfc/rfc5297) (AES-SIV) · [RFC 5649](https://www.rfc-editor.org/rfc/rfc5649) (key wrap with padding) · [RFC 5869](https://www.rfc-editor.org/rfc/rfc5869) (HKDF) · [RFC 6229](https://www.rfc-editor.org/rfc/rfc6229) (RC4 vectors) · [RFC 7465](https://www.rfc-editor.org/rfc/rfc7465) (no RC4 in TLS) · [RFC 7515](https://www.rfc-editor.org/rfc/rfc7515) (JWS) · [RFC 7516](https://www.rfc-editor.org/rfc/rfc7516) (JWE) · [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518) (JWA: A256KW, A256GCM) · [RFC 7693](https://www.rfc-editor.org/rfc/rfc7693) (BLAKE2) · [RFC 7914](https://www.rfc-editor.org/rfc/rfc7914) (scrypt) · [RFC 8018](https://www.rfc-editor.org/rfc/rfc8018) (PBKDF2) · [RFC 8439](https://www.rfc-editor.org/rfc/rfc8439) (ChaCha20-Poly1305) · [RFC 8452](https://www.rfc-editor.org/rfc/rfc8452) (AES-GCM-SIV) · [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725) (JWT best current practices) · [RFC 8998](https://www.rfc-editor.org/rfc/rfc8998) (SM cipher suites for TLS 1.3) · [RFC 9106](https://www.rfc-editor.org/rfc/rfc9106) (Argon2) · [draft-irtf-cfrg-xchacha-03](https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-xchacha-03) (XChaCha20)
 - Other standards, without free links: IEEE Std 1619 (XTS-AES) · GB/T 32905-2016 (SM3) · GB/T 32907-2016 (SM4) · ISO/IEC 10118-3 (RIPEMD-160, SM3)
 - [BLAKE3 specification](https://github.com/BLAKE3-team/BLAKE3-specs) · [PHC string format](https://github.com/P-H-C/phc-string-format/blob/master/phc-sf-spec.md) · [RIPEMD-160](https://homes.esat.kuleuven.be/~bosselae/ripemd160.html) · [Keccak team](https://keccak.team/) · [SipHash paper](https://cr.yp.to/siphash/siphash-20120918.pdf) · [Ascon](https://ascon.isec.tugraz.at/) · [Twofish](https://www.schneier.com/academic/twofish/) · [NaCl secretbox](https://nacl.cr.yp.to/secretbox.html) · [JEP 510: Key Derivation Function API](https://openjdk.org/jeps/510) · [CRC catalogue](https://reveng.sourceforge.io/crc-catalogue/) · [Solidity ABI specification](https://docs.soliditylang.org/en/latest/abi-spec.html) · [Bitcoin wiki: version 1 addresses](https://en.bitcoin.it/wiki/Technical_background_of_version_1_Bitcoin_addresses)
 
