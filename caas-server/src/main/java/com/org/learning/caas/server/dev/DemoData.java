@@ -112,7 +112,8 @@ public class DemoData implements ApplicationRunner {
                 transactionManager);
     }
 
+    /** {@code days} days back, and a little earlier in the day the further back, so no two times of day match. */
     private static Instant daysBefore(Instant now, int days) {
-        return now.minus(Duration.ofDays(days));
+        return now.minus(Duration.ofDays(days).plusMinutes(23L * days));
     }
 }
