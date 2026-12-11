@@ -359,16 +359,22 @@ Pages are server-rendered and use Post/Redirect/Get, with flash messages for suc
 little JavaScript is needed, such as a copy-to-clipboard button. There are no external CDNs; the stylesheet is
 self-contained.
 
-1. **Applications** (`/`): a table (name, owner, key counts, created) and **Register application**. After
+1. **Key inventory first** **(decided by the owner on 2026-12-10: the main button is "Request new key", not
+   "Register application", and the console shows Key inventory instead of Applications)**: `/` opens the Key
+   inventory tab of the application whose inventory was opened last (an HttpOnly cookie holds its id), or else
+   of the newest application. With no applications it asks for one to be registered first. `/apps/{id}` opens
+   on Key inventory too. A **Switch application ▾** menu beside the tabs lists the other applications, **All
+   applications** and **Register application**.
+2. **Applications** (`/apps`): a table (name, owner, key counts, created) and **Register application**. After
    registering, a page shows the API key **once** with a copy button and a "you can't see this again" warning.
-2. **Application page**, with two tabs as separate URLs:
+3. **Application page**, with two tabs as separate URLs:
    - **Details**: name, owner, description, created, API-key prefix, key counts (Active, Grace, Expired,
      Disabled, Rotation due), a link to Swagger UI, and a short `curl` example of calling `encrypt`.
    - **Key inventory**: titled "Key inventory", with **Filters ▾** (environment, status, profile) and
      **Request new key** (profile, environment, validity of 1 or 2 years, description). Table columns: Key
      alias (link), Key format, Status, Key usage, Key profile, Effective date, Expiry date, Environment,
-     Updated at (newest first). Badges show "Rotation due", and Grace rows show "Grace → <new alias>".
-3. **Key detail**: all fields, the rotation chain as links, days to expiry, and the actions **Rotate** (a
+     Updated at (newest first, and marked as the sort). Badges show "Rotation due", and Grace rows show "Grace → <new alias>".
+4. **Key detail**: all fields, the rotation chain as links, days to expiry, and the actions **Rotate** (a
    confirmation that spells out the consequence: "a new alias becomes Active; this one decrypts only until
    <expiry>; re-encrypt before then"; plus validity) and **Disable** / **Enable**.
 

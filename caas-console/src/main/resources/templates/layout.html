@@ -12,13 +12,24 @@
 <header th:fragment="header" class="app-header">
     <a class="brand" th:href="@{/}">CaaS Console</a>
     <nav class="app-nav">
-        <a th:href="@{/}">Applications</a>
+        <a th:href="@{/}">Key inventory</a>
+        <a th:href="@{/apps}">Applications</a>
     </nav>
 </header>
 
 <nav th:fragment="tabs(app, active)" class="tabs" aria-label="Application">
     <a th:href="@{/apps/{id}/details(id=${app.id})}" th:classappend="${active == 'details'} ? 'active'">Details</a>
     <a th:href="@{/apps/{id}/keys(id=${app.id})}" th:classappend="${active == 'keys'} ? 'active'">Key inventory</a>
+    <details class="app-switcher">
+        <summary>Switch application ▾</summary>
+        <ul class="menu">
+            <li th:each="other : ${applications}" th:unless="${other.id == app.id}">
+                <a th:href="@{/apps/{id}/keys(id=${other.id})}" th:text="${other.name}">orders-service</a>
+            </li>
+            <li class="separator"><a th:href="@{/apps}">All applications</a></li>
+            <li><a th:href="@{/apps/new}">Register application</a></li>
+        </ul>
+    </details>
 </nav>
 
 <th:block th:fragment="flash">

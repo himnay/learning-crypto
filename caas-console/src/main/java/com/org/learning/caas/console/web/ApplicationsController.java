@@ -32,7 +32,7 @@ public class ApplicationsController {
         this.properties = properties;
     }
 
-    @GetMapping("/")
+    @GetMapping("/apps")
     public String applications(Model model) {
         model.addAttribute("apps", caas.listApplications());
         return "apps";
@@ -75,14 +75,16 @@ public class ApplicationsController {
         return "app-created";
     }
 
+    /** An application opens on its Key inventory tab. */
     @GetMapping("/apps/{id}")
     public String application(@PathVariable UUID id) {
-        return "redirect:/apps/" + id + "/details";
+        return "redirect:/apps/" + id + "/keys";
     }
 
     @GetMapping("/apps/{id}/details")
     public String details(@PathVariable UUID id, Model model) {
         model.addAttribute("app", caas.getApplication(id));
+        model.addAttribute("applications", caas.listApplications());
         model.addAttribute("serverBaseUrl", properties.serverBaseUrl().replaceAll("/+$", ""));
         return "app-details";
     }

@@ -35,7 +35,8 @@ class KeyPagesTest extends ConsolePageTest {
                 containsString("Effective date"), containsString("Expiry date"), containsString("Environment"),
                 containsString("Updated at"), containsString("20261209171050847"), containsString("AES 256"),
                 containsString("Encrypt, Decrypt"), containsString("09 DEC 2026"), containsString("09 DEC 2028"),
-                containsString("Grace → 20261209171050847"), containsString("Rotation due"))));
+                containsString("Grace → 20261209171050847"), containsString("Rotation due"),
+                containsString("aria-sort=\"descending\""))));
     }
 
     @Test

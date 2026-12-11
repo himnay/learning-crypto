@@ -40,6 +40,7 @@ public class KeyDetailController {
     public String detail(@PathVariable UUID id, @PathVariable String alias, Model model) {
         model.addAttribute("key", keyOf(id, alias));
         model.addAttribute("app", caas.getApplication(id));
+        model.addAttribute("applications", caas.listApplications());
         return "key-detail";
     }
 

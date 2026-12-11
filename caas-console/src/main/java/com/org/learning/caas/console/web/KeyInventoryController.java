@@ -20,6 +20,7 @@ import com.org.learning.caas.console.client.CaasServerClient;
 import com.org.learning.caas.console.client.CaasServerException;
 import com.org.learning.caas.console.client.model.KeyView;
 
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
 /** An application's Key inventory tab, and Request new key. */
@@ -35,12 +36,17 @@ public class KeyInventoryController {
         this.caas = caas;
     }
 
-    /** The server applies the filters and sorts the keys, most recently changed first. */
+    /**
+     * The server applies the filters and sorts the keys, most recently changed first. The page also remembers
+     * the application, so the console's home page comes back to it.
+     */
     @GetMapping
     public String inventory(@PathVariable UUID id, @RequestParam(required = false) String environment,
             @RequestParam(required = false) String status, @RequestParam(required = false) String profile,
-            Model model) {
+            Model model, HttpServletResponse response) {
         model.addAttribute("app", caas.getApplication(id));
+        HomeController.remember(id, response);
+        model.addAttribute("applications", caas.listApplications());
         model.addAttribute("keys", caas.listKeys(id, environment, status, profile));
         model.addAttribute("environments", NewKeyForm.ENVIRONMENTS);
         model.addAttribute("statuses", STATUSES);

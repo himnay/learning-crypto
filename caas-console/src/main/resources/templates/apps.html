@@ -30,7 +30,7 @@
         </thead>
         <tbody>
         <tr th:each="app : ${apps}">
-            <td><a th:href="@{/apps/{id}/details(id=${app.id})}" th:text="${app.name}">payments-service</a></td>
+            <td><a th:href="@{/apps/{id}/keys(id=${app.id})}" th:text="${app.name}">payments-service</a></td>
             <td th:text="${app.owner}">team-payments</td>
             <td><code th:text="|${app.apiKeyPrefix}…|">caas_…</code></td>
             <td th:text="${app.keyCounts?.active}">0</td>
