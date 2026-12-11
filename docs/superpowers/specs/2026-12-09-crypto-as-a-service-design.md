@@ -438,6 +438,13 @@ Messages never include plaintext or key material.
   1. `docker compose up -d`
   2. start `caas-server`, then `caas-console`; the builder picks the exact Maven commands
   3. open `http://localhost:8081` for the console and `http://localhost:8080/swagger-ui.html` for Swagger
+- **Demo data** **(decided by the owner on 2026-12-10: "create few keys on the database to show on the
+  console")**: under the dev profile, a database with no applications gets demo-orders (2 keys) and
+  demo-payments (9 keys): encryption, HMAC and wrap keys across DEV, SIT, UAT and PROD, dated over the last six
+  weeks, with one rotated pair and one disabled key. They are made through the services, not in SQL: a key's
+  material must be wrapped under the machine's own master key, and changing `V1__init.sql` would break Flyway's
+  checksum on databases that have already run it. demo-payments takes the well-known API key
+  `caas_dev-demo-key`, like `dev-admin-key`. It is never logged.
 
 ## 6. Left to the builder
 
