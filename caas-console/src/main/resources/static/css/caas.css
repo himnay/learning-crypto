@@ -50,7 +50,7 @@ main { max-width: 1320px; margin: 0 auto; padding: 24px 32px 48px; }
 
 table.grid { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--surface);
     border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-.grid th, .grid td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.grid th, .grid td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .grid th { font-size: 13px; font-weight: 600; color: var(--muted); background: #fafbfc; }
 .grid tr:last-child td { border-bottom: none; }
 
