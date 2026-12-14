@@ -8,6 +8,7 @@
  :: Spring Boot ::          (${spring-boot.version})
  :: Java ::                 (${java.version})
  :: Port ::                 ${server.address}:${server.port} (loopback only)
+ :: CaaS console ::         http://${server.address}:${server.port}
  :: CaaS server ::          ${caas.console.server-base-url}
  :: Profile ::              ${spring.profiles.active:default}
 
