@@ -1,0 +1,14 @@
+  ____            ____     ____                      _
+ / ___|__ _  __ _/ ___|   / ___|___  _ __  ___  ___ | | ___
+| |   / _` |/ _` \___ \  | |   / _ \| '_ \/ __|/ _ \| |/ _ \
+| |__| (_| | (_| |___) | | |__| (_) | | | \__ \ (_) | |  __/
+ \____\__,_|\__,_|____/   \____\___/|_| |_|___/\___/|_|\___|
+
+ :: caas-console ::         (v1.0.0-SNAPSHOT)
+ :: Spring Boot ::          (${spring-boot.version})
+ :: Java ::                 (${java.version})
+ :: Port ::                 ${server.address}:${server.port} (loopback only)
+ :: CaaS server ::          ${caas.console.server-base-url}
+ :: Profile ::              ${spring.profiles.active:default}
+
+ CaaS admin console — register applications, then create, rotate, disable and enable their keys.
