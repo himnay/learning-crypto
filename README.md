@@ -2092,8 +2092,8 @@ From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both
 - ***Swagger UI is at http://localhost:8080/swagger-ui.html***, where you can try every call.
 - ***The dev profile*** sets the admin API key to `dev-admin-key`, and creates the master key at `~/.caas/master-key.p12` on its first start.
 - ***It also fills an empty database with demo data.***
-  - The applications are demo-orders, with 2 keys, and demo-payments, with 9 keys across DEV, SIT, UAT and PROD, dated over the last six weeks. One key is in Grace and one is disabled.
-  - demo-payments' API key is `caas_dev-demo-key`. To call `encrypt` from Swagger UI, choose **Authorize**, enter that key, and use one of demo-payments' Active keys.
+  - The applications are demo-orders, with 2 keys, and trading-partner, with 9 keys across DEV, SIT, UAT and PROD, dated over the last six weeks. One key is in Grace and one is disabled.
+  - trading-partner's API key is `caas_dev-demo-key`. To call `encrypt` from Swagger UI, choose **Authorize**, enter that key, and use one of trading-partner's Active keys.
   - A database that already has applications gets no demo data.
 
 > [!CAUTION]

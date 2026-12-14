@@ -61,11 +61,11 @@ Without the `dev` profile, startup stops with "must not be blank" for `caas.admi
 | Admin key (`caas.admin-api-key`) | `dev-admin-key` | `CAAS_ADMIN_API_KEY`, required |
 | Master key password | `dev-master-password` | `CAAS_MASTER_KEYSTORE_PASSWORD`, required |
 | Master key file | Created on first start at `~/.caas/master-key.p12` | `CAAS_MASTER_KEYSTORE` (default `~/.caas/master-key.p12`). It must already exist |
-| Demo data | `demo-orders` (2 keys) and `demo-payments` (9 keys), created at startup if the database has no applications | None |
+| Demo data | `demo-orders` (2 keys) and `trading-partner` (9 keys), created at startup if the database has no applications | None |
 
 The database settings don't depend on the profile: `POSTGRES_HOST` (default `localhost`), `POSTGRES_PORT` (`5437`), and `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` (all `caas`).
 
-The demo keys mix encryption, HMAC and key-wrapping keys across DEV, SIT, UAT and PROD, dated over the last six weeks, with one rotated pair and one disabled key. They're real keys, wrapped by the master key, so they work. `demo-payments` has a fixed API key, `caas_dev-demo-key`. In Swagger UI, **Authorize** with it and call `encrypt` with any Active key of `demo-payments`, or list its keys:
+The demo keys mix encryption, HMAC and key-wrapping keys across DEV, SIT, UAT and PROD, dated over the last six weeks, with one rotated pair and one disabled key. They're real keys, wrapped by the master key, so they work. `trading-partner` has a fixed API key, `caas_dev-demo-key`. In Swagger UI, **Authorize** with it and call `encrypt` with any Active key of `trading-partner`, or list its keys:
 
 ```bash
 curl -s -H 'X-API-Key: caas_dev-demo-key' http://localhost:8080/api/v1/keys

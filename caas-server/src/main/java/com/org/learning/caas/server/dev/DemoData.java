@@ -39,7 +39,7 @@ import com.org.learning.caas.server.service.KeyService;
 public class DemoData implements ApplicationRunner {
 
     /**
-     * demo-payments' API key. Like the dev profile's admin key it is well known, so only a local dev server may have
+     * trading-partner's API key. Like the dev profile's admin key it is well known, so only a local dev server may have
      * it. It is never logged.
      */
     public static final String DEMO_API_KEY = "caas_dev-demo-key";
@@ -71,7 +71,7 @@ public class DemoData implements ApplicationRunner {
             return;
         }
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> create());
-        log.info("Demo data created: demo-orders with 2 keys and demo-payments with 9 keys");
+        log.info("Demo data created: demo-orders with 2 keys and trading-partner with 9 keys");
     }
 
     private void create() {
@@ -80,7 +80,7 @@ public class DemoData implements ApplicationRunner {
         key(orders, "JWE-A256KW", "PROD", 2, "Order history", daysBefore(now, 44));
         key(orders, "HMAC-SHA256", "PROD", 1, "Order webhooks", daysBefore(now, 43));
 
-        UUID payments = register("demo-payments", "Payments team", DEMO_API_KEY, daysBefore(now, 42));
+        UUID payments = register("trading-partner", "global-information-security", DEMO_API_KEY, daysBefore(now, 42));
         key(payments, "JWE-A256KW", "PROD", 2, "Card numbers", daysBefore(now, 41));
         key(payments, "JWE-A256KW", "UAT", 1, "Card numbers", daysBefore(now, 37));
         key(payments, "JWE-A128KW", "SIT", 1, "Customer emails", daysBefore(now, 33));

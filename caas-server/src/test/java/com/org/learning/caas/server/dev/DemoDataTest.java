@@ -37,7 +37,7 @@ class DemoDataTest extends IntegrationTest {
 
     @Test
     void anEmptyDatabaseGetsTwoApplicationsAndElevenKeys() throws Exception {
-        List<Map<String, Object>> payments = keysOf("demo-payments");
+        List<Map<String, Object>> payments = keysOf("trading-partner");
         assertThat(payments).extracting(key -> key.get("profile")).containsExactlyInAnyOrder(
                 "JWE-A256KW", "JWE-A256KW", "JWE-A256KW", "JWE-A256KW", "JWE-A128KW", "JWE-A128KW",
                 "HMAC-SHA256", "HMAC-SHA512", "AES256-KW");
@@ -54,7 +54,7 @@ class DemoDataTest extends IntegrationTest {
     /** Each alias is its key's creation time, so a backdated key gets an alias from its own date. */
     @Test
     void keysAreSpreadOverTheLastSixWeeksWithAliasesFromTheirDates() throws Exception {
-        List<Map<String, Object>> payments = keysOf("demo-payments");
+        List<Map<String, Object>> payments = keysOf("trading-partner");
         Instant sixWeeksAgo = MutableClock.START.minus(Duration.ofDays(42));
         for (Map<String, Object> key : payments) {
             Instant effective = Instant.parse((String) key.get("effectiveAt"));
@@ -70,7 +70,7 @@ class DemoDataTest extends IntegrationTest {
     @Test
     void theDemoApiKeyEncryptsAndDecryptsWithTheDemoKeys() throws Exception {
         App payments = new App(null, DemoData.DEMO_API_KEY);
-        String alias = keysOf("demo-payments").stream()
+        String alias = keysOf("trading-partner").stream()
                 .filter(key -> "ACTIVE".equals(key.get("status")) && "JWE-A256KW".equals(key.get("profile")))
                 .map(key -> (String) key.get("alias")).findFirst().orElseThrow();
         String token = fixtures.encrypt(payments, alias, "aGVsbG8=");

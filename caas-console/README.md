@@ -32,7 +32,7 @@ If caas-server can't be reached, the console still starts, and its pages answer 
      java -jar caas-console/target/caas-console.jar --spring.profiles.active=dev
      ```
 
-3. Open http://127.0.0.1:8081. On an empty dev database the server creates demo data, so the console opens on the Key inventory of `demo-payments`, which has 9 keys.
+3. Open http://127.0.0.1:8081. On an empty dev database the server creates demo data, so the console opens on the Key inventory of `trading-partner`, which has 9 keys.
 
 Without the `dev` profile, startup stops with "must not be blank" for `caas.console.adminApiKey`. Outside dev, set these:
 
