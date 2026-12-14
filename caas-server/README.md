@@ -30,7 +30,7 @@ Swagger UI at http://localhost:8080/swagger-ui.html documents both groups, crypt
 
 You need JDK 27, Maven 3.9 and Docker.
 
-1. Start PostgreSQL from the repository root. It listens on port 5437:
+1. Start PostgreSQL from the repository root. It listens on 127.0.0.1, port 5437, so other machines can't reach it:
 
    ```bash
    docker compose up -d

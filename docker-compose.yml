@@ -9,7 +9,8 @@ services:
       POSTGRES_USER: caas
       POSTGRES_PASSWORD: caas
     ports:
-      - "5437:5432"
+      # Loopback only: the user and password above are in the repository.
+      - "127.0.0.1:5437:5432"
     volumes:
       - caas-postgres-data:/var/lib/postgresql
     healthcheck:
