@@ -2097,7 +2097,7 @@ From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both
   - A database that already has applications gets no demo data.
 
 > [!CAUTION]
-> Keep the dev profile on your own machine. Its admin key, demo API key and keystore password are all in this repository, and caas-server listens on every network interface.
+> Keep the dev profile on your own machine. Its admin key, demo API key and keystore password are all in this repository. That's why, under it, caas-server listens on 127.0.0.1 only, as the console always does. Don't override `server.address` while the dev profile is on.
 
 The same story with curl (it needs [jq](https://jqlang.org/)):
 

@@ -4,3 +4,7 @@ caas:
   master-key:
     keystore-password: dev-master-password
     create-if-missing: true
+
+# Those secrets are public, so a dev server listens on loopback only, like the console.
+server:
+  address: 127.0.0.1
