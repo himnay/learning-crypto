@@ -40,7 +40,9 @@ class InitScriptTest {
             ExecResult login = TestVault.vaultAs("", "write", "auth/userpass/login/admin", "password=changed-in-the-ui");
             assertThat(login.getExitCode()).as(login.getStderr()).isZero();
         } finally {
-            TestVault.vault("write", "auth/userpass/users/admin/password", "password=dev-vault-password");
+            // Back to what the script creates: without the user, it makes it again.
+            TestVault.vault("delete", "auth/userpass/users/admin");
+            TestVault.runInitScript();
         }
     }
 

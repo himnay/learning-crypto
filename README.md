@@ -2091,7 +2091,7 @@ From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both
 - ***The console is at http://localhost:8081.*** It opens on the Key inventory of the application you used last, or else of the newest one. **Switch application ▾**, beside the tabs, leads to the others. **Applications**, in the header, lists them all and has **Register application**.
 - ***Swagger UI is at http://localhost:8080/swagger-ui.html***, where you can try every call.
 - ***The dev profile*** signs caas-server in to Vault with the login `vault/init.sh` creates. The server takes the admin API key, `dev-admin-key`, from Vault too.
-- ***Vault's web UI is at http://localhost:8200/ui.*** Sign in with the method **Username**, user `admin` and password `dev-vault-password`. Under **transit**, `caas-master` is the master key, with its versions and **Rotate**. After a rotation, the next start of caas-server rewraps every key with the new version.
+- ***Vault's web UI is at http://localhost:8200/ui.*** Sign in with the method **Username**, user `admin` and password `admin`. Under **transit**, `caas-master` is the master key, with its versions and **Rotate**. After a rotation, the next start of caas-server rewraps every key with the new version.
 - ***Keys from before Vault move on the first start.*** If the database has keys wrapped by `~/.caas/master-key.p12`, caas-server wraps them by Vault and logs how many it moved. After that it no longer needs the file.
 - ***It also fills an empty database with demo data.***
   - The applications are demo-orders, with 2 keys, and trading-partner, with 9 keys across DEV, SIT, UAT and PROD, dated over the last six weeks. One key is in Grace and one is disabled.

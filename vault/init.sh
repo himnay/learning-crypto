@@ -121,8 +121,8 @@ if ! vault auth list | grep -q '^userpass/'; then
 fi
 # The user only if it's missing, so a changed password stays changed.
 if ! vault read auth/userpass/users/admin >/dev/null 2>&1; then
-    vault write auth/userpass/users/admin password=dev-vault-password token_policies=caas-admin >/dev/null
+    vault write auth/userpass/users/admin password=admin token_policies=caas-admin >/dev/null
 fi
 
-say "ready: UI at http://127.0.0.1:8200/ui, sign in with method Username, user admin and password" \
-    "dev-vault-password, unless you changed it"
+say "ready: UI at http://127.0.0.1:8200/ui, sign in with method Username, user admin and password admin" \
+    "(unless you changed it)"

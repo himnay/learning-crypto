@@ -78,7 +78,7 @@ public final class TestVault {
 
     /** Signs in as the web UI's {@code admin} user and returns the token. */
     public static String adminToken() {
-        return vault("write", "-field=token", "auth/userpass/login/admin", "password=dev-vault-password").strip();
+        return vault("write", "-field=token", "auth/userpass/login/admin", "password=admin").strip();
     }
 
     /** Runs a shell command in the Vault container; the caller checks how it went. */
