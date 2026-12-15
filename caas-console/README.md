@@ -38,7 +38,7 @@ Without the `dev` profile, startup stops with "must not be blank" for `caas.cons
 
 | Variable | Default | What it is |
 |---|---|---|
-| `CAAS_ADMIN_API_KEY` | none, required | The server's admin key |
+| `CAAS_ADMIN_API_KEY` | none, required | The server's admin key: the one the server reads from Vault, at `secret/caas/server` |
 | `CAAS_SERVER_URL` | `http://localhost:8080` | Where caas-server runs |
 
 ## How do I run the tests?

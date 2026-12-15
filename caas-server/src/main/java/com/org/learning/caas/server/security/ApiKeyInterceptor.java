@@ -1,18 +1,15 @@
 package com.org.learning.caas.server.security;
 
 import java.lang.annotation.Annotation;
-import java.security.MessageDigest;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-import com.org.learning.caas.server.config.CaasProperties;
 import com.org.learning.caas.server.domain.Application;
 import com.org.learning.caas.server.error.CaasException;
 import com.org.learning.caas.server.error.ErrorCode;
 import com.org.learning.caas.server.service.ApplicationService;
-import com.org.learning.crypto.common.Bytes;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -28,11 +25,11 @@ public class ApiKeyInterceptor implements HandlerInterceptor {
     public static final String HEADER = "X-API-Key";
     public static final String CALLER = "caas.caller";
 
-    private final byte[] adminKey;
+    private final AdminApiKey adminKey;
     private final ApplicationService applications;
 
-    public ApiKeyInterceptor(CaasProperties properties, ApplicationService applications) {
-        this.adminKey = Bytes.utf8(properties.adminApiKey());
+    public ApiKeyInterceptor(AdminApiKey adminKey, ApplicationService applications) {
+        this.adminKey = adminKey;
         this.applications = applications;
     }
 
@@ -43,7 +40,7 @@ public class ApiKeyInterceptor implements HandlerInterceptor {
             throw unauthorized();
         }
         if (marked(handler, AdminApi.class)) {
-            if (!MessageDigest.isEqual(Bytes.utf8(key), adminKey)) {
+            if (!adminKey.matches(key)) {
                 throw unauthorized();
             }
             return true;

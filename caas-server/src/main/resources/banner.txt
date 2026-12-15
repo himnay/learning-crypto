@@ -9,7 +9,7 @@
  :: Java ::                 (${java.version})
  :: Port ::                 ${server.address:0.0.0.0}:${server.port} (REST API, Swagger UI at /swagger-ui.html)
  :: Database ::             ${spring.datasource.url}
- :: Master key ::           ${caas.master-key.keystore-path}
+ :: Vault ::                ${caas.vault.address} (master key transit/${caas.vault.transit-key})
  :: Profile ::              ${spring.profiles.active:default}
 
  Crypto as a service — encryption, signing, data keys and hashing over REST. Callers never see the keys.

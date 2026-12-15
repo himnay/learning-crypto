@@ -8,27 +8,39 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * {@code caas.*} settings. Startup fails when the admin key or the master-key password is missing; only the
- * {@code dev} profile supplies defaults for them.
+ * {@code caas.*} settings. Vault holds the server's secrets: the master key, as a Transit key, and the admin API key,
+ * in its key-value store. Startup fails without caas-server's AppRole login for Vault; only the {@code dev} profile
+ * supplies one.
  */
 @ConfigurationProperties("caas")
 @Validated
-public record CaasProperties(@NotBlank String adminApiKey, @Valid @NotNull MasterKeyProperties masterKey) {
+public record CaasProperties(@Valid @NotNull VaultProperties vault,
+                             @Valid @NotNull LegacyMasterKeyProperties legacyMasterKey) {
 
-    /** Keeps the admin key out of logs and error messages. */
-    @Override
-    public String toString() {
-        return "CaasProperties[adminApiKey=****, masterKey=" + masterKey + "]";
-    }
-
-    /** Where the PKCS12 file with the master key lives, and whether a missing one may be created (dev only). */
-    public record MasterKeyProperties(@NotBlank String keystorePath, @NotBlank String keystorePassword,
-                                      @NotBlank String alias, boolean createIfMissing) {
+    /**
+     * Where Vault is, caas-server's AppRole login, the Transit key that wraps every key's material, and the key-value
+     * entry ({@code mount/path}, as {@code vault kv} writes it) that holds {@code admin-api-key}.
+     */
+    public record VaultProperties(@NotBlank String address, @NotBlank String roleId, @NotBlank String secretId,
+                                  @NotBlank String transitKey, @NotBlank String secretPath) {
 
         @Override
         public String toString() {
-            return "MasterKeyProperties[keystorePath=" + keystorePath + ", keystorePassword=****, alias=" + alias
-                    + ", createIfMissing=" + createIfMissing + "]";
+            return "VaultProperties[address=" + address + ", roleId=" + roleId + ", secretId=****, transitKey="
+                    + transitKey + ", secretPath=" + secretPath + "]";
+        }
+    }
+
+    /**
+     * The PKCS12 master key from before Vault. It is opened only while the database still has keys it wrapped, to
+     * move them under Vault, so a fresh install needs neither the file nor its password.
+     */
+    public record LegacyMasterKeyProperties(String keystorePath, String keystorePassword, String alias) {
+
+        @Override
+        public String toString() {
+            return "LegacyMasterKeyProperties[keystorePath=" + keystorePath + ", keystorePassword=****, alias=" + alias
+                    + "]";
         }
     }
 }

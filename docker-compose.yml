@@ -1,9 +1,20 @@
-# Postgres for running caas-server locally (tests start their own container with Testcontainers).
-# Host port 5437, because other projects on this machine already use 5432 to 5436.
+# Postgres and Vault for running caas-server locally (tests start their own containers with Testcontainers).
+# Postgres is on host port 5437, because other projects on this machine already use 5432 to 5436.
+# Vault holds the master key; vault-init initialises and unseals it on every `docker compose up -d`.
+
+# The same project from any checkout of the repository (a git worktree has another folder name), so it always finds
+# its own containers and volumes.
+name: learning-crypto
+
 services:
   postgres:
     image: postgres:19
     container_name: caas-postgres
+    # Starts after vault-init has finished, so `docker compose up -d` returns only once Vault is ready, and fails when
+    # vault-init fails. Without this, `docker compose up -d --wait` reports vault-init's normal exit as a failure.
+    depends_on:
+      vault-init:
+        condition: service_completed_successfully
     environment:
       POSTGRES_DB: caas
       POSTGRES_USER: caas
@@ -19,5 +30,41 @@ services:
       timeout: 5s
       retries: 10
 
+  vault:
+    image: hashicorp/vault:2.2.2
+    container_name: caas-vault
+    # Server mode with vault/config/vault.hcl. The image's default is dev mode, which forgets everything on restart.
+    entrypoint: ["vault", "server", "-config=/vault/config/vault.hcl"]
+    ports:
+      # Loopback only: the dev logins in vault/init.sh are in the repository.
+      - "127.0.0.1:8200:8200"
+    volumes:
+      - ./vault/config:/vault/config:ro
+      - caas-vault-data:/vault/file
+      - caas-vault-logs:/vault/logs
+    healthcheck:
+      # Healthy once unsealed: `vault status` exits 2 while Vault is sealed.
+      test: ["CMD", "vault", "status", "-address=http://127.0.0.1:8200"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  vault-init:
+    image: hashicorp/vault:2.2.2
+    container_name: caas-vault-init
+    depends_on:
+      - vault
+    entrypoint: ["/bin/sh", "/vault/scripts/init.sh"]
+    environment:
+      VAULT_ADDR: http://vault:8200
+    # Root, so it can write the unseal key and root token into its own volume.
+    user: root
+    volumes:
+      - ./vault/init.sh:/vault/scripts/init.sh:ro
+      - caas-vault-init:/vault/init
+
 volumes:
   caas-postgres-data:
+  caas-vault-data:
+  caas-vault-logs:
+  caas-vault-init:

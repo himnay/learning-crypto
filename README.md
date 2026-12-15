@@ -1933,7 +1933,7 @@ Two Spring Boot apps turn the library into a small key service. `caas-server` ke
 - ***A key held by every service ends up in every service's heap dumps, config files and backups.*** With CaaS, keys stay in one place. Each service gets an API key of its own and asks CaaS to `encrypt`, `decrypt`, `sign`, `verify`, `hash` or make a data key, naming the key by its alias. It never sees key material.
 - ***What comes back is a token the service stores as it is.*** A ciphertext names the key that made it, so the service tracks no keys, and a key can be rotated without changing any caller. [§10.3](#self-describing-ciphertext) explains the idea.
 - ***Two secrets leave CaaS, by design.*** `datakey` returns a plaintext data key next to its encrypted form, for envelope encryption: the service encrypts large data locally and stores only the encrypted key. And registering an application shows its API key once. No other response, and no log line, contains key material, a plaintext or a full API key.
-- ***It has limits.*** The master key sits in a PKCS12 file, not in an HSM or a cloud KMS. "Sign" means HMAC: there is no asymmetric cryptography. The console has no login, so it listens on localhost only.
+- ***It has limits.*** The master key is in a Vault on the same machine, which a script unseals with a key kept in a Docker volume: no HSM or cloud KMS stands behind it. "Sign" means HMAC: there is no asymmetric cryptography. The console has no login, so it listens on localhost only.
 
 <a id="caas-architecture"></a>
 ### <span style="color:hsl(80,80%,50%)">14.2 How is it put together?</span>
@@ -1944,11 +1944,11 @@ flowchart LR
     op(["Operator"]) --> console(["caas-console<br/>localhost:8081"])
     console -- "admin API<br/>admin API key" --> server(["caas-server<br/>localhost:8080, Swagger UI"])
     server --> pg[("PostgreSQL<br/>applications and wrapped keys")]
-    server --> mk(["~/.caas/master-key.p12<br/>the master key"])
+    server -- "AppRole login" --> vault(["HashiCorp Vault<br/>localhost:8200, web UI<br/>master key, admin API key"])
     server --> core(["crypto-core<br/>AesGcm, AesKeyWrap, Hmac, hashes"])
 ```
 
-- ***Keys are stored wrapped.*** A key's material is wrapped with AES Key Wrap under the master key before it reaches Postgres. It's unwrapped only for one operation, then zeroed.
+- ***Keys are stored wrapped.*** A key's material goes to Vault Transit, which encrypts it with the master key `caas-master` and returns `vault:v1:…`. Postgres stores only that, and the master key never leaves Vault. The material is unwrapped only for one operation, then zeroed. [caas-server's README](caas-server/README.md#where-does-vault-come-in) has the details.
 - ***API keys are stored as a SHA-256 hash and a 12-character prefix.*** So the database can't give them away, and the console can still tell them apart.
 - ***crypto-core is unchanged and still Spring-free.*** caas-server uses its `AesGcm`, `AesKeyWrap`, `Hmac` and hash classes.
 
@@ -2072,7 +2072,7 @@ A key also has an environment (`DEV`, `SIT`, `UAT` or `PROD`) and a validity of 
 > Data still encrypted under a key on that key's expiry day can never be decrypted again. Move it before then: `reencrypt` moves ciphertexts to the newest key, and `datakey/rewrap` does the same for encrypted data keys. Both follow the `rotatedTo` chain, and the plaintext never leaves CaaS. The console shows the date each Grace key stops working.
 
 > [!WARNING]
-> Every key in the database is wrapped under the master key in `~/.caas/master-key.p12`, and `CAAS_MASTER_KEYSTORE` can move that file elsewhere. If you lose the file or its password, you lose every key, and with them all the data encrypted under them. Back it up, away from the database backups. Outside the dev profile, caas-server won't start without `CAAS_MASTER_KEYSTORE_PASSWORD` and `CAAS_ADMIN_API_KEY`.
+> Every key in the database is wrapped by the master key `caas-master`, which exists only in Vault. Vault keeps its data in the Docker volume `learning-crypto_caas-vault-data`, and its unseal key and root token in `learning-crypto_caas-vault-init`. If you lose either, you lose every key, and with them all the data encrypted under them. Back them up, away from the database backups. Outside the dev profile, caas-server won't start without its Vault login, `CAAS_VAULT_ROLE_ID` and `CAAS_VAULT_SECRET_ID`.
 
 <a id="caas-run"></a>
 ### <span style="color:hsl(260,60%,65%)">14.6 How do I run it?</span>
@@ -2080,7 +2080,7 @@ A key also has an environment (`DEV`, `SIT`, `UAT` or `PROD`) and a validity of 
 You need Docker, as well as JDK 27 and Maven. From the repository root:
 
 ```bash
-docker compose up -d                       # PostgreSQL on localhost:5437
+docker compose up -d --wait                # PostgreSQL on localhost:5437, Vault on localhost:8200
 mvn -q -DskipTests package
 java -jar caas-server/target/caas-server.jar --spring.profiles.active=dev &
 java -jar caas-console/target/caas-console.jar --spring.profiles.active=dev &
@@ -2090,14 +2090,16 @@ From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both
 
 - ***The console is at http://localhost:8081.*** It opens on the Key inventory of the application you used last, or else of the newest one. **Switch application ▾**, beside the tabs, leads to the others. **Applications**, in the header, lists them all and has **Register application**.
 - ***Swagger UI is at http://localhost:8080/swagger-ui.html***, where you can try every call.
-- ***The dev profile*** sets the admin API key to `dev-admin-key`, and creates the master key at `~/.caas/master-key.p12` on its first start.
+- ***The dev profile*** signs caas-server in to Vault with the login `vault/init.sh` creates. The server takes the admin API key, `dev-admin-key`, from Vault too.
+- ***Vault's web UI is at http://localhost:8200/ui.*** Sign in with the method **Username**, user `admin` and password `dev-vault-password`. Under **transit**, `caas-master` is the master key, with its versions and **Rotate**. After a rotation, the next start of caas-server rewraps every key with the new version.
+- ***Keys from before Vault move on the first start.*** If the database has keys wrapped by `~/.caas/master-key.p12`, caas-server wraps them by Vault and logs how many it moved. After that it no longer needs the file.
 - ***It also fills an empty database with demo data.***
   - The applications are demo-orders, with 2 keys, and trading-partner, with 9 keys across DEV, SIT, UAT and PROD, dated over the last six weeks. One key is in Grace and one is disabled.
   - trading-partner's API key is `caas_dev-demo-key`. To call `encrypt` from Swagger UI, choose **Authorize**, enter that key, and use one of trading-partner's Active keys.
   - A database that already has applications gets no demo data.
 
 > [!CAUTION]
-> Keep the dev profile on your own machine. Its admin key, demo API key and keystore password are all in this repository. That's why, under it, caas-server listens on 127.0.0.1 only, as the console always does. Don't override `server.address` while the dev profile is on.
+> Keep the dev profile on your own machine. Its admin key, demo API key, Vault logins and old keystore password are all in this repository. That's why, under it, caas-server listens on 127.0.0.1 only, as the console and Vault always do. Don't override `server.address` while the dev profile is on.
 
 The same story with curl (it needs [jq](https://jqlang.org/)):
 
@@ -2110,7 +2112,7 @@ TOKEN=$(curl -s -H "X-API-Key: $KEY" -H Content-Type:application/json -d "{\"key
 curl -s -H "X-API-Key: $KEY" -H Content-Type:application/json -d "{\"ciphertext\":\"$TOKEN\"}" localhost:8080/api/v1/crypto/decrypt | jq -r .plaintext   # aGVsbG8=
 ```
 
-To stop the apps, run `kill %1 %2`. `docker compose down` stops Postgres and keeps its data. `docker compose down -v` also deletes the database, and every key in it. `mvn verify` doesn't use this database: the CaaS tests start their own with Testcontainers.
+To stop the apps, run `kill %1 %2`. `docker compose down` stops Postgres and Vault and keeps their data. `docker compose down -v` also deletes the database and Vault's data, and with them every key. `mvn verify` doesn't use either: the CaaS tests start their own Postgres and Vault with Testcontainers.
 
 <a id="references"></a>
 ## <span style="color:hsl(285,80%,58%)">15. 📚 <a name="h-15-references"><img src="images/icons/heading/README/15-references.svg" height="36" align="middle" alt="References"></a></span>

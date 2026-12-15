@@ -80,6 +80,30 @@ public class CryptoKeyRepository {
                 .update() == 1;
     }
 
+    /** The keys wrapped by the master key {@code masterKeyAlias}, oldest first. */
+    public List<KeyRecord> findByMasterKeyAlias(String masterKeyAlias) {
+        return jdbc.sql("select " + COLUMNS + " from crypto_key where master_key_alias = :masterKeyAlias"
+                        + " order by created_at, alias")
+                .param("masterKeyAlias", masterKeyAlias)
+                .query(CryptoKeyRepository::map)
+                .list();
+    }
+
+    /**
+     * Stores a key's material wrapped again, by another master key or a newer version of it, only if the row still
+     * holds {@code oldWrapped}: of two servers starting at once, only one moves it. {@code updated_at} stays, since the
+     * key and its material are the same.
+     */
+    public boolean replaceWrappedMaterial(String alias, byte[] oldWrapped, byte[] newWrapped, String masterKeyAlias) {
+        return jdbc.sql("update crypto_key set wrapped_material = :newWrapped, master_key_alias = :masterKeyAlias"
+                        + " where alias = :alias and wrapped_material = :oldWrapped")
+                .param("newWrapped", newWrapped)
+                .param("masterKeyAlias", masterKeyAlias)
+                .param("alias", alias)
+                .param("oldWrapped", oldWrapped)
+                .update() == 1;
+    }
+
     public void setDisabled(String alias, boolean disabled, Instant at) {
         jdbc.sql("update crypto_key set disabled = :disabled, updated_at = :at where alias = :alias")
                 .param("disabled", disabled)

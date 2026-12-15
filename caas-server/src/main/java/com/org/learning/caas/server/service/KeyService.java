@@ -117,6 +117,10 @@ public class KeyService {
 
     /** The key's plain material. The caller zeroes it once the operation is done. */
     public byte[] material(KeyRecord key) {
+        if (!masterKey.alias().equals(key.masterKeyAlias())) {
+            throw new IllegalStateException("key " + key.alias() + " is wrapped by the master key "
+                    + key.masterKeyAlias() + ", not " + masterKey.alias() + "; the server moves such keys when it starts");
+        }
         return masterKey.unwrap(key.wrappedMaterial());
     }
 

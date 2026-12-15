@@ -13,13 +13,21 @@ spring:
       enabled: true
 
 caas:
-  # Outside the dev profile both secrets must come from the environment; startup fails without them.
-  admin-api-key: ${CAAS_ADMIN_API_KEY:}
-  master-key:
+  # Vault holds the master key (a Transit key) and the admin API key (in the key-value store). caas-server signs in
+  # with AppRole: outside the dev profile the role and secret ids must come from the environment, and startup fails
+  # without them.
+  vault:
+    address: ${CAAS_VAULT_ADDR:http://127.0.0.1:8200}
+    role-id: ${CAAS_VAULT_ROLE_ID:}
+    secret-id: ${CAAS_VAULT_SECRET_ID:}
+    transit-key: caas-master
+    secret-path: secret/caas/server
+  # The PKCS12 master key from before Vault. The server opens it only while the database still has keys it wrapped,
+  # to move them under Vault at startup.
+  legacy-master-key:
     keystore-path: ${CAAS_MASTER_KEYSTORE:${user.home}/.caas/master-key.p12}
     keystore-password: ${CAAS_MASTER_KEYSTORE_PASSWORD:}
     alias: caas-master
-    create-if-missing: false
 
 springdoc:
   swagger-ui:

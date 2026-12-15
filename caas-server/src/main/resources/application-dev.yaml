@@ -1,9 +1,12 @@
-# Local development only: fixed secrets, and a master-key file created on first start.
+# Local development only. These logins are public, in this repository like vault/init.sh, which creates them in the
+# Vault from docker-compose.yml.
 caas:
-  admin-api-key: dev-admin-key
-  master-key:
+  vault:
+    role-id: dev-caas-server-role
+    secret-id: dev-caas-server-secret
+  # The dev profile's password for the master-key file from before Vault, so its keys move under Vault on the first start.
+  legacy-master-key:
     keystore-password: dev-master-password
-    create-if-missing: true
 
 # Those secrets are public, so a dev server listens on loopback only, like the console.
 server:
