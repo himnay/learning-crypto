@@ -1602,7 +1602,7 @@ flowchart LR
 
 The three tiers this implies — a data encryption key (DEK) per file or user, a key-encryption key (KEK) that wraps DEKs and never touches raw data, and a master encryption key (MEK) rooted in tamper-resistant hardware that protects every KEK:
 
-![Key hierarchy: a DEK encrypts the actual data, a KEK wraps and protects DEKs, and a master encryption key locked inside an HSM protects every KEK](images/diagrams/key-hierarchy-dek-kek-mek.png)
+![Key hierarchy: many DEKs encrypt the actual data and are stored wrapped in app storage or a DB; multiple KEKs, one per tenant or department, wrap DEKs and live in a KMS or Vault; a single MEK embedded in the HSM's tamper-resistant silicon wraps every KEK and is never exported](images/diagrams/key-hierarchy-dek-kek-mek.jpg)
 
 ```java
 SecretKeyStore.save(Path.of("keys.p12"), storePassword, "orders-aes", AesKeys.generate(256));
