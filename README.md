@@ -1600,6 +1600,10 @@ flowchart LR
 
   Rotation then re-wraps data keys instead of re-encrypting everything.
 
+The three tiers this implies — a data encryption key (DEK) per file or user, a key-encryption key (KEK) that wraps DEKs and never touches raw data, and a master encryption key (MEK) rooted in tamper-resistant hardware that protects every KEK:
+
+![Key hierarchy: a DEK encrypts the actual data, a KEK wraps and protects DEKs, and a master encryption key locked inside an HSM protects every KEK](images/diagrams/key-hierarchy-dek-kek-mek.png)
+
 ```java
 SecretKeyStore.save(Path.of("keys.p12"), storePassword, "orders-aes", AesKeys.generate(256));
 SecretKey key = SecretKeyStore.load(Path.of("keys.p12"), storePassword, "orders-aes");
