@@ -1,0 +1,974 @@
+type: collection.insomnia.rest/5.0
+schema_version: '5.1'
+name: CaaS (learning-crypto)
+meta:
+  id: wrk_4d1f776b4eddcc778ca357f343e20523
+  description: Every caas-server REST endpoint, plus Vault reads, for the local dev stack.
+collection:
+- name: CaaS
+  meta:
+    id: fld_6830ae752568ba3429eeea7426db845f
+    sortKey: 0
+    description: |-
+      Every request of the collection is in this folder, because its scripts are what make each request work on its own.
+      Before a request goes out, the folder's pre-request script makes the saved values the request uses that the
+      active environment doesn't have yet: an application, its keys, a ciphertext, a signature, a wrapped data key, a
+      Vault token. Afterwards, if the server no longer knows a saved value (after a database reset, say), its
+      after-response script clears it, and the next Send makes a new one.
+  children:
+  - url: '{{ _.base_url }}/v3/api-docs'
+    name: OpenAPI document
+    meta:
+      id: req_093403df84f799b94366e1fe184c73e7
+      sortKey: 0
+      description: No API key. The server's own description of every endpoint; Swagger UI shows the same at /swagger-ui.html.
+    method: GET
+    scripts:
+      afterResponse: |
+        insomnia.test("200 OK", () => {
+            insomnia.expect(insomnia.response.code).to.eql(200);
+        });
+    settings: &id001
+      renderRequestBody: true
+      encodeUrl: true
+      followRedirects: global
+      cookies:
+        send: true
+        store: true
+      rebuildPath: true
+  - name: '1. Admin: applications'
+    meta:
+      id: fld_239f11fda3659ce3e7d887b6327148da
+      sortKey: 1000
+      description: |-
+        Admin calls: they send the admin API key, `admin_api_key`, which caas-server reads from Vault
+        (`secret/caas/server`).
+    children:
+    - url: '{{ _.base_url }}/api/v1/admin/apps'
+      name: Register application
+      meta:
+        id: req_e41d9fd03be4e1a42dc35ac97434778d
+        sortKey: 100
+        description: 'Registers a new application and makes it the one this environment uses: the script saves its id and
+          API key, which the server shows only in this response, and forgets the keys of the previous one. Requests make an
+          application on first use anyway: send this only to start afresh. The name ends in a timestamp, because names are
+          unique.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "name": "insomnia-{{ _.key_environment }}-{% now 'millis', '' %}",
+            "owner": "insomnia",
+            "description": "Registered by the Insomnia collection"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("201 Created", () => {
+              insomnia.expect(insomnia.response.code).to.eql(201);
+          });
+          if (insomnia.response.code === 201) {
+              const body = insomnia.response.json();
+              // What was made for an earlier application doesn't work with this one.
+              for (const name of ["enc_key_alias", "sig_key_alias", "wrap_key_alias", "ciphertext", "signature", "encrypted_key"]) {
+                  insomnia.environment.set(name, "");
+              }
+              insomnia.environment.set("app_id", body.id);
+              insomnia.environment.set("app_api_key", body.apiKey);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/apps'
+      name: List applications
+      meta:
+        id: req_c140eb39c2633082b15edcecb11a90bb
+        sortKey: 200
+        description: Every application, with its key prefix and key counts. Never a full API key.
+      method: GET
+      headers:
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/apps/{{ _.app_id }}'
+      name: Get application
+      meta:
+        id: req_30c7b67c9f1aabcf71b12fbf9f550996
+        sortKey: 300
+        description: The application this environment uses.
+      method: GET
+      headers:
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          insomnia.test("This environment's application", () => {
+              insomnia.expect(insomnia.response.json().id).to.eql(insomnia.environment.get("app_id"));
+          });
+      settings: *id001
+  - name: '2. Admin: keys'
+    meta:
+      id: fld_13edce8b0f8548025f9fd35a5410121e
+      sortKey: 2000
+      description: |-
+        Admin calls on keys. Requests make the keys they need on first use, so the Create requests are only for
+        extra keys. Rotate, Disable and Enable act on the encryption key, `enc_key_alias`: put `sig_key_alias` or
+        `wrap_key_alias` in the URL to act on another key.
+    children:
+    - url: '{{ _.base_url }}/api/v1/admin/apps/{{ _.app_id }}/keys'
+      name: Create encryption key
+      meta:
+        id: req_c11ce411ca26dfd82fc42b20db9e179b
+        sortKey: 100
+        description: 'Profiles: `JWE-A128KW` and `JWE-A256KW` encrypt, `HMAC-SHA256`, `HMAC-SHA384` and `HMAC-SHA512` sign,
+          `AES256-KW` wraps data keys. `validityYears` is 1 or 2. Saves the new alias as `enc_key_alias`, so Encrypt uses
+          it from then on.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "profile": "JWE-A256KW",
+            "environment": "{{ _.key_environment }}",
+            "validityYears": 1,
+            "description": "Encrypts for the Insomnia collection"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("201 Created", () => {
+              insomnia.expect(insomnia.response.code).to.eql(201);
+          });
+          if (insomnia.response.code === 201) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("enc_key_alias", body.alias);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/apps/{{ _.app_id }}/keys'
+      name: Create signing key
+      meta:
+        id: req_bc43dba52d350788b11869bc27be6a5f
+        sortKey: 200
+        description: Saves the new alias as `sig_key_alias`.
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "profile": "HMAC-SHA256",
+            "environment": "{{ _.key_environment }}",
+            "validityYears": 1,
+            "description": "Signs for the Insomnia collection"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("201 Created", () => {
+              insomnia.expect(insomnia.response.code).to.eql(201);
+          });
+          if (insomnia.response.code === 201) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("sig_key_alias", body.alias);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/apps/{{ _.app_id }}/keys'
+      name: Create wrapping key
+      meta:
+        id: req_e5b072106a8e80b0b5d4f30633dc3165
+        sortKey: 300
+        description: Saves the new alias as `wrap_key_alias`.
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "profile": "AES256-KW",
+            "environment": "{{ _.key_environment }}",
+            "validityYears": 1,
+            "description": "Wraps data keys for the Insomnia collection"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("201 Created", () => {
+              insomnia.expect(insomnia.response.code).to.eql(201);
+          });
+          if (insomnia.response.code === 201) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("wrap_key_alias", body.alias);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/apps/{{ _.app_id }}/keys'
+      name: List the application's keys
+      meta:
+        id: req_16ec02ff61a077b5ead3c14f66cc713c
+        sortKey: 400
+        description: 'Filters are optional: tick `status` (ACTIVE, GRACE, EXPIRED or DISABLED) or `profile` to use them, untick
+          `environment` to see every environment.'
+      method: GET
+      parameters:
+      - name: environment
+        value: '{{ _.key_environment }}'
+        disabled: false
+      - name: status
+        value: ACTIVE
+        disabled: true
+      - name: profile
+        value: JWE-A256KW
+        disabled: true
+      headers:
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/keys/{{ _.enc_key_alias }}'
+      name: Get key
+      meta:
+        id: req_4df680983759e7bc657277ef772e8f76
+        sortKey: 500
+        description: Any application's key, by alias.
+      method: GET
+      headers:
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/keys/{{ _.enc_key_alias }}/rotate'
+      name: Rotate encryption key
+      meta:
+        id: req_4518965f1bcfd5d5e0d13e485f348116
+        sortKey: 600
+        description: 'Creates the successor and puts the old key in Grace: it still decrypts, verifies and unwraps until its
+          own expiry, but no longer encrypts, signs or wraps. The script saves the successor as `enc_key_alias`. With no body
+          the new key keeps the old validity; send `{"validityYears": 2}` to change it.'
+      method: POST
+      headers:
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("201 Created", () => {
+              insomnia.expect(insomnia.response.code).to.eql(201);
+          });
+          insomnia.test("The successor of the old key", () => {
+              insomnia.expect(insomnia.response.json().rotatedFrom).to.eql(insomnia.environment.get("enc_key_alias"));
+          });
+          if (insomnia.response.code === 201) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("enc_key_alias", body.alias);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/keys/{{ _.enc_key_alias }}/disable'
+      name: Disable encryption key
+      meta:
+        id: req_83ae97673d63b8f4bd586be1f1ea331b
+        sortKey: 700
+        description: 'A disabled key does nothing at all until `Enable encryption key`: Encrypt and Decrypt fail meanwhile.'
+      method: POST
+      headers:
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          insomnia.test("Disabled", () => {
+              insomnia.expect(insomnia.response.json().status).to.eql("DISABLED");
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/admin/keys/{{ _.enc_key_alias }}/enable'
+      name: Enable encryption key
+      meta:
+        id: req_35ce46e7e1f21550400f3158be35f159
+        sortKey: 800
+        description: Undoes `Disable encryption key`.
+      method: POST
+      headers:
+      - name: X-API-Key
+        value: '{{ _.admin_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          insomnia.test("Active again", () => {
+              insomnia.expect(insomnia.response.json().status).to.eql("ACTIVE");
+          });
+      settings: *id001
+  - name: '3. Application: its keys'
+    meta:
+      id: fld_35af6f6cd68a64fdcbaae85bd1ead581
+      sortKey: 3000
+      description: |-
+        Application calls: they send the application's own API key, `app_api_key`, and see only that application's
+        keys.
+    children:
+    - url: '{{ _.base_url }}/api/v1/keys'
+      name: List my keys
+      meta:
+        id: req_e74e10d39447479a8800c2e73e52b874
+        sortKey: 100
+        description: The calling application's keys, in every environment.
+      method: GET
+      headers:
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/keys/{{ _.enc_key_alias }}'
+      name: Get my key
+      meta:
+        id: req_2d6c20e6975bcd9fd36efb1c448d17c5
+        sortKey: 200
+        description: Another application's alias gets the same 404 as an unknown one.
+      method: GET
+      headers:
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/keys'
+      name: List the demo application's keys
+      meta:
+        id: req_bd8444482dabeb04883519a96edf4d80
+        sortKey: 300
+        description: Sends `demo_api_key`, the API key of `trading-partner`, the demo application the dev profile creates.
+          Its keys cover DEV, SIT, UAT and PROD, including a rotated and a disabled one.
+      method: GET
+      headers:
+      - name: X-API-Key
+        value: '{{ _.demo_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+  - name: 4. Crypto
+    meta:
+      id: fld_a47376db00a4fd09aed55b3bbf9aebe9
+      sortKey: 4000
+      description: |-
+        Application calls. Every binary value is standard base64: `plaintext`, `aad` and `message` in the base
+        environment decode to "Hello, CaaS!", "order-42" and "Pay 100 EUR".
+    children:
+    - url: '{{ _.base_url }}/api/v1/crypto/encrypt'
+      name: Encrypt
+      meta:
+        id: req_261ef4105ce5e4a95abad636944ed468
+        sortKey: 100
+        description: Returns a compact JWE (`caas-ciphertext`) that names its key in the header. `aad` is optional; if you
+          send it, Decrypt needs the same value. Saves `ciphertext`.
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "keyAlias": "{{ _.enc_key_alias }}",
+            "plaintext": "{{ _.plaintext }}",
+            "aad": "{{ _.aad }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          if (insomnia.response.code === 200) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("ciphertext", body.ciphertext);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/decrypt'
+      name: Decrypt
+      meta:
+        id: req_a26668be42937f808063fd05966b5dd6
+        sortKey: 200
+        description: 'Decrypts the saved `ciphertext`. Finds the key from the token''s header: works with an Active key and
+          with a rotated key still in Grace.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "ciphertext": "{{ _.ciphertext }}",
+            "aad": "{{ _.aad }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          insomnia.test("The plaintext that was encrypted", () => {
+              insomnia.expect(insomnia.response.json().plaintext).to.eql(insomnia.variables.get("plaintext"));
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/reencrypt'
+      name: Re-encrypt
+      meta:
+        id: req_03a7c585269620a25a0177f1f73bff50
+        sortKey: 300
+        description: 'Moves a ciphertext to the newest key of its key''s rotation chain, without returning the plaintext:
+          use it after `Rotate encryption key`. Add `"targetKeyAlias"` to pick the key. Saves the new `ciphertext`.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "ciphertext": "{{ _.ciphertext }}",
+            "aad": "{{ _.aad }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          insomnia.test("Now under the newest key", () => {
+              insomnia.expect(insomnia.response.json().keyAlias).to.eql(insomnia.environment.get("enc_key_alias"));
+          });
+          if (insomnia.response.code === 200) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("ciphertext", body.ciphertext);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/decode'
+      name: Decode
+      meta:
+        id: req_0dae1010cec4a6be1ef9bb0e0d2269b1
+        sortKey: 400
+        description: Shows a JWE's five parts without using any key.
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "token": "{{ _.ciphertext }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/sign'
+      name: Sign
+      meta:
+        id: req_7a610ca0b20412e168cf07626aa06b7e
+        sortKey: 500
+        description: 'Returns a detached JWS (`header..signature`) whose `kid` is the key alias. Keep the message and this
+          token: nothing else is needed to verify later. Saves `signature`.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "keyAlias": "{{ _.sig_key_alias }}",
+            "message": "{{ _.message }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          if (insomnia.response.code === 200) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("signature", body.signature);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/verify'
+      name: Verify
+      meta:
+        id: req_b8c8633f0695465af1655fedcb7d4aac
+        sortKey: 600
+        description: 'A signature that doesn''t match is `"valid": false` with status 200. A signature made before a rotation
+          still verifies while the old key is in Grace.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "message": "{{ _.message }}",
+            "signature": "{{ _.signature }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          insomnia.test("Valid", () => {
+              insomnia.expect(insomnia.response.json().valid).to.eql(true);
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/hash'
+      name: Hash
+      meta:
+        id: req_e107d39cb38975c1dc87698fbbea35db
+        sortKey: 700
+        description: 'Uses no key. Algorithms: SHA-256, SHA-384, SHA-512, SHA3-256, SHA3-512, BLAKE2b-512 and BLAKE3-256.
+          The digest comes back in hex.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "algorithm": "{{ _.hash_algorithm }}",
+            "data": "{{ _.message }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+  - name: 5. Data keys
+    meta:
+      id: fld_da23e96ebdf9a587af4cb889f74c8425
+      sortKey: 5000
+      description: |-
+        Envelope encryption: CaaS makes a random data key and wraps it under the application's wrapping key.
+        Encrypt your data locally with the plaintext key, then keep only `encryptedKey`.
+    children:
+    - url: '{{ _.base_url }}/api/v1/crypto/datakey'
+      name: Generate data key
+      meta:
+        id: req_1b312ab8c4bfc9ef4b7c8f41189f2c11
+        sortKey: 100
+        description: '`keyBits` is 128 or 256. Returns the plaintext key once, and the same key wrapped (`caas-dek` JWE).
+          Saves `encrypted_key`.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "keyAlias": "{{ _.wrap_key_alias }}",
+            "keyBits": 256
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          if (insomnia.response.code === 200) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("encrypted_key", body.encryptedKey);
+          }
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/datakey/decrypt'
+      name: Decrypt data key
+      meta:
+        id: req_c9be40eb14bd5f9c74f2684879cad1ee
+        sortKey: 200
+        description: Unwraps the saved data key, to decrypt the data it protects.
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "encryptedKey": "{{ _.encrypted_key }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/datakey/rewrap'
+      name: Rewrap data key
+      meta:
+        id: req_de7e6b3049d9a4171508e552b21e892d
+        sortKey: 300
+        description: Moves a wrapped data key to the newest key of its wrapping key's chain; `targetKeyAlias` picks another.
+          Saves the new `encrypted_key`.
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "encryptedKey": "{{ _.encrypted_key }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          if (insomnia.response.code === 200) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("encrypted_key", body.encryptedKey);
+          }
+      settings: *id001
+  - name: 6. Vault
+    meta:
+      id: fld_492d9fbd69cfdd713f0743a034589d82
+      sortKey: 6000
+      description: |-
+        Vault's own HTTP API, which caas-server uses for its master key and admin API key. Requests that need a token
+        log in first with the UI login (`vault_username` and `vault_password`) and save it as `vault_token`.
+    children:
+    - url: '{{ _.vault_url }}/v1/sys/health'
+      name: Health
+      meta:
+        id: req_5a62f8c7e6ada7f53bea7ebf6a2008fe
+        sortKey: 100
+        description: 'No token. 200 means initialised, unsealed and active; 503 means sealed: run `docker compose up -d --wait`
+          again to unseal.'
+      method: GET
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+      settings: *id001
+    - url: '{{ _.vault_url }}/v1/auth/userpass/login/{{ _.vault_username }}'
+      name: Log in as admin
+      meta:
+        id: req_5c38d29ec0435d4ffe5dfeac8122c612
+        sortKey: 200
+        description: The same login as the Vault UI. Saves a fresh `vault_token`, whose policy, `caas-admin`, reads the Transit
+          key and the KV secret.
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "password": "{{ _.vault_password }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          if (insomnia.response.code === 200) {
+              const body = insomnia.response.json();
+              insomnia.environment.set("vault_token", body.auth.client_token);
+          }
+      settings: *id001
+    - url: '{{ _.vault_url }}/v1/transit/keys/caas-master'
+      name: Master key (Transit)
+      meta:
+        id: req_146109ddf8d05acb35c995634754ca8e
+        sortKey: 300
+        description: '`caas-master` wraps every CaaS key. Shows its versions and settings, never its material.'
+      method: GET
+      headers:
+      - name: X-Vault-Token
+        value: '{{ _.vault_token }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          insomnia.test("Not exportable", () => {
+              insomnia.expect(insomnia.response.json().data?.exportable).to.eql(false);
+          });
+      settings: *id001
+    - url: '{{ _.vault_url }}/v1/secret/data/caas/server'
+      name: Admin API key (KV)
+      meta:
+        id: req_a501a59f23d2fa9ff342ef83374ce62e
+        sortKey: 400
+        description: The admin API key caas-server reads at startup. If you change it here, restart caas-server and update
+          `admin_api_key`.
+      method: GET
+      headers:
+      - name: X-Vault-Token
+        value: '{{ _.vault_token }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          insomnia.test("The admin key this collection sends", () => {
+              insomnia.expect(insomnia.response.json().data?.data?.["admin-api-key"]).to.eql(insomnia.variables.get("admin_api_key"));
+          });
+      settings: *id001
+  scripts:
+    preRequest: |
+      // Makes every request in this folder work on its own. Before a request goes out, this looks for the saved values it
+      // uses ({{ _.name }} in its URL, headers or body) and makes each one the active environment doesn't have yet: the
+      // application and its API key, its keys, a ciphertext, a signature, a wrapped data key, a Vault token. They're saved
+      // in the active environment, so each is made once per environment and then reused.
+      const env = insomnia.environment;
+      const read = (name) => insomnia.variables.get(name);
+
+      async function call(base, method, path, headers, body) {
+          const response = await insomnia.sendRequest({
+              url: read(base) + path,
+              method,
+              header: { "Content-Type": "application/json", ...headers },
+              body: body === undefined ? undefined : { mode: "raw", raw: JSON.stringify(body) },
+          });
+          if (response.code >= 300) {
+              throw new Error(`making a saved value: ${method} ${path} answered ${response.code} ${response.text()}`);
+          }
+          return JSON.parse(response.text());
+      }
+      const asAdmin = (path, body) => call("base_url", "POST", path, { "X-API-Key": read("admin_api_key") }, body);
+      const asApp = (path, body) => call("base_url", "POST", path, { "X-API-Key": env.get("app_api_key") }, body);
+      const newKey = async (profile, description) => (await asAdmin(`/api/v1/admin/apps/${env.get("app_id")}/keys`,
+          { profile, environment: read("key_environment"), validityYears: 1, description })).alias;
+
+      async function registerApplication() {
+          const app = await asAdmin("/api/v1/admin/apps", {
+              name: `insomnia-${read("key_environment")}-${Date.now()}`,
+              owner: "insomnia",
+              description: "Registered by the Insomnia collection",
+          });
+          // What was made for an earlier application doesn't work with this one.
+          for (const name of ["enc_key_alias", "sig_key_alias", "wrap_key_alias", "ciphertext", "signature", "encrypted_key"]) {
+              env.set(name, "");
+          }
+          env.set("app_id", app.id);
+          env.set("app_api_key", app.apiKey);
+      }
+
+      // What each saved value needs first, and how to make it.
+      const makers = {
+          app_id: [[], registerApplication],
+          app_api_key: [[], registerApplication],
+          enc_key_alias: [["app_id"], async () =>
+              env.set("enc_key_alias", await newKey("JWE-A256KW", "Encrypts for the Insomnia collection"))],
+          sig_key_alias: [["app_id"], async () =>
+              env.set("sig_key_alias", await newKey("HMAC-SHA256", "Signs for the Insomnia collection"))],
+          wrap_key_alias: [["app_id"], async () =>
+              env.set("wrap_key_alias", await newKey("AES256-KW", "Wraps data keys for the Insomnia collection"))],
+          ciphertext: [["app_api_key", "enc_key_alias"], async () => env.set("ciphertext", (await asApp(
+              "/api/v1/crypto/encrypt", { keyAlias: env.get("enc_key_alias"), plaintext: read("plaintext"), aad: read("aad") },
+          )).ciphertext)],
+          signature: [["app_api_key", "sig_key_alias"], async () => env.set("signature", (await asApp(
+              "/api/v1/crypto/sign", { keyAlias: env.get("sig_key_alias"), message: read("message") },
+          )).signature)],
+          encrypted_key: [["app_api_key", "wrap_key_alias"], async () => env.set("encrypted_key", (await asApp(
+              "/api/v1/crypto/datakey", { keyAlias: env.get("wrap_key_alias"), keyBits: 256 },
+          )).encryptedKey)],
+          vault_token: [[], async () => env.set("vault_token", (await call("vault_url", "POST",
+              `/v1/auth/userpass/login/${read("vault_username")}`, {}, { password: read("vault_password") },
+          )).auth.client_token)],
+      };
+
+      async function ensure(name) {
+          const [needs, make] = makers[name];
+          for (const need of needs) {
+              await ensure(need);
+          }
+          if (!env.get(name)) {
+              await make();
+          }
+      }
+
+      const request = insomnia.request;
+      const used = [request.url.toString(), ...request.headers.map((header) => header.value, {}),
+          request.body ? request.body.toString() : ""].join("\n");
+      for (const [, name] of used.matchAll(/_\.(\w+)/g)) {
+          if (name in makers) {
+              await ensure(name);
+          }
+      }
+    afterResponse: |
+      // If the server no longer knows a saved value (after a database or Vault reset, say), forget it, so that the next
+      // Send makes a new one.
+      const env = insomnia.environment;
+      const request = insomnia.request;
+      const used = [request.url.toString(), ...request.headers.map((header) => header.value, {}),
+          request.body ? request.body.toString() : ""].join("\n");
+      const uses = (name) => used.includes(`_.${name}`) || (!!env.get(name) && used.includes(env.get(name)));
+      let error = "";
+      try {
+          error = insomnia.response.json().code || "";
+      } catch (notJson) {
+          // Only CaaS errors matter here, and they're JSON.
+      }
+      const appValues = ["app_id", "app_api_key", "enc_key_alias", "sig_key_alias", "wrap_key_alias", "ciphertext",
+          "signature", "encrypted_key"];
+      let stale = [];
+      let why = "";
+      if ((insomnia.response.code === 401 && uses("app_api_key"))
+              || (["APPLICATION_NOT_FOUND", "KEY_NOT_FOUND"].includes(error) && appValues.some(uses))) {
+          stale = appValues;
+          why = "caas-server no longer knows this environment's application or one of its keys (database reset?)";
+      } else if (insomnia.response.code === 403 && uses("vault_token")) {
+          stale = ["vault_token"];
+          why = "Vault no longer accepts the saved token (expired, or Vault reset?)";
+      }
+      if (stale.length > 0) {
+          stale.forEach((name) => env.set(name, ""));
+          insomnia.test("Saved values still valid", () => {
+              throw new Error(`${why}: the saved values were cleared, send again to make new ones`);
+          });
+      }
+cookieJar:
+  name: Default Jar
+  meta:
+    id: jar_1edd7629030f98171d8d4e0ecfc821db
+environments:
+  name: Base Environment
+  meta:
+    id: env_12d8b39962dfc1cc187a66b2ae174c91
+  data:
+    base_url: http://127.0.0.1:8080
+    admin_api_key: dev-admin-key
+    demo_api_key: caas_dev-demo-key
+    key_environment: DEV
+    plaintext: SGVsbG8sIENhYVMh
+    aad: b3JkZXItNDI=
+    message: UGF5IDEwMCBFVVI=
+    hash_algorithm: SHA-256
+    vault_url: http://127.0.0.1:8200
+    vault_username: admin
+    vault_password: admin
+  subEnvironments:
+  - name: DEV
+    meta:
+      id: env_d5e427723f4db7540ae229abc7f4d36a
+      sortKey: 0
+    data:
+      key_environment: DEV
+      app_id: ''
+      app_api_key: ''
+      enc_key_alias: ''
+      sig_key_alias: ''
+      wrap_key_alias: ''
+      ciphertext: ''
+      signature: ''
+      encrypted_key: ''
+      vault_token: ''
+    color: '#2e9e5b'
+  - name: SIT
+    meta:
+      id: env_b7634bdb1a51472d8c13d9055d9631a8
+      sortKey: 1
+    data:
+      key_environment: SIT
+      app_id: ''
+      app_api_key: ''
+      enc_key_alias: ''
+      sig_key_alias: ''
+      wrap_key_alias: ''
+      ciphertext: ''
+      signature: ''
+      encrypted_key: ''
+      vault_token: ''
+    color: '#2f7fd8'
+  - name: UAT
+    meta:
+      id: env_68a390905ed8ac7092afbc5ae50dad76
+      sortKey: 2
+    data:
+      key_environment: UAT
+      app_id: ''
+      app_api_key: ''
+      enc_key_alias: ''
+      sig_key_alias: ''
+      wrap_key_alias: ''
+      ciphertext: ''
+      signature: ''
+      encrypted_key: ''
+      vault_token: ''
+    color: '#e08a1e'
+  - name: PROD
+    meta:
+      id: env_edc060f033c63516e1cf6e0b31ca09cd
+      sortKey: 3
+    data:
+      key_environment: PROD
+      app_id: ''
+      app_api_key: ''
+      enc_key_alias: ''
+      sig_key_alias: ''
+      wrap_key_alias: ''
+      ciphertext: ''
+      signature: ''
+      encrypted_key: ''
+      vault_token: ''
+    color: '#d8443c'
