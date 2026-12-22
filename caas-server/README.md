@@ -25,7 +25,7 @@ Every call sends a key in the `X-API-Key` header. An application uses its own AP
 | `GET /api/v1/admin/keys/{alias}` | admin | One key and its rotation chain |
 | `POST /api/v1/admin/keys/{alias}/rotate`, `/disable`, `/enable` | admin | Rotates a key, and the emergency stop and its undo |
 
-Swagger UI at http://localhost:8080/swagger-ui.html documents both groups, crypto and admin. [caas-console](../caas-console/README.md) is the web UI for the admin endpoints.
+Swagger UI at http://localhost:8080/swagger-ui.html documents both groups, crypto and admin. [caas-console](../caas-console/README.md) is the web UI for the admin endpoints. The [Insomnia collection](../insomnia/README.md) calls every endpoint, with an environment for each of DEV, SIT, UAT and PROD.
 
 ## How do I start it?
 
