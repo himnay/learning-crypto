@@ -2096,11 +2096,17 @@ From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both
 - ***Swagger UI is at http://localhost:8080/swagger-ui.html***, where you can try every call.
 - ***The dev profile*** signs caas-server in to Vault with the login `vault/init.sh` creates. The server takes the admin API key, `dev-admin-key`, from Vault too.
 - ***Vault's web UI is at http://localhost:8200/ui.*** Sign in with the method **Username**, user `admin` and password `admin`. Under **transit**, `caas-master` is the master key, with its versions and **Rotate**. After a rotation, the next start of caas-server rewraps every key with the new version.
+- ***Vault's UI follows your desktop's dark mode.*** Vault 2.2.2 Community hides the **Appearance** switch that Enterprise has. For a light UI, paste this into the browser console (F12) on the Vault tab:
+  ```js
+  localStorage.setItem("vault:prefs:theme", JSON.stringify("light")); location.reload();
+  ```
+  The browser keeps it for that address only: `localhost` and `127.0.0.1` count as two sites. Firefox asks you to type `allow pasting` first. `localStorage.removeItem("vault:prefs:theme")` goes back to following the desktop.
 - ***Keys from before Vault move on the first start.*** If the database has keys wrapped by `~/.caas/master-key.p12`, caas-server wraps them by Vault and logs how many it moved. After that it no longer needs the file.
 - ***It also fills an empty database with demo data.***
   - The applications are demo-orders, with 2 keys, and trading-partner, with 9 keys across DEV, SIT, UAT and PROD, dated over the last six weeks. One key is in Grace and one is disabled.
   - trading-partner's API key is `caas_dev-demo-key`. To call `encrypt` from Swagger UI, choose **Authorize**, enter that key, and use one of trading-partner's Active keys.
   - A database that already has applications gets no demo data.
+  - The demo data stays in the database after you switch the profile off, but the key no longer works: outside the dev profile, caas-server refuses `caas_dev-demo-key`, because anyone can read it here.
 
 > [!CAUTION]
 > Keep the dev profile on your own machine. Its admin key, demo API key, Vault logins and old keystore password are all in this repository. That's why, under it, caas-server listens on 127.0.0.1 only, as the console and Vault always do. Don't override `server.address` while the dev profile is on.

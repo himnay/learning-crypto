@@ -7,9 +7,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
+import com.org.learning.caas.server.dev.DemoData;
 import com.org.learning.caas.server.domain.Application;
 import com.org.learning.caas.server.error.CaasException;
 import com.org.learning.caas.server.error.ErrorCode;
@@ -26,11 +28,14 @@ public class ApplicationService {
     private final ApplicationRepository applications;
     private final CryptoKeyRepository keys;
     private final Clock clock;
+    private final boolean demoKeyOpens;
 
-    public ApplicationService(ApplicationRepository applications, CryptoKeyRepository keys, Clock clock) {
+    public ApplicationService(ApplicationRepository applications, CryptoKeyRepository keys, Clock clock,
+            Environment environment) {
         this.applications = applications;
         this.keys = keys;
         this.clock = clock;
+        this.demoKeyOpens = environment.matchesProfiles("dev");
     }
 
     public RegisteredApplication register(String name, String owner, String description) {
@@ -71,8 +76,12 @@ public class ApplicationService {
                 .orElseThrow(() -> new CaasException(ErrorCode.APPLICATION_NOT_FOUND, "no application " + id));
     }
 
+    /**
+     * Finds the application an API key belongs to. The dev profile's demo key is printed in the README, and its demo
+     * data stays in the database after the profile is switched off, so that key opens nothing outside the dev profile.
+     */
     public Optional<Application> authenticate(String apiKey) {
-        if (apiKey == null || apiKey.isBlank()) {
+        if (apiKey == null || apiKey.isBlank() || (!demoKeyOpens && apiKey.equals(DemoData.DEMO_API_KEY))) {
             return Optional.empty();
         }
         return applications.findByApiKeyHash(ApiKeys.hash(apiKey));

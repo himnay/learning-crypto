@@ -76,6 +76,8 @@ curl -s -H 'X-API-Key: caas_dev-demo-key' http://localhost:8080/api/v1/keys
 
 If the database already has applications, nothing is created and the log says "Demo data skipped".
 
+The demo data stays in the database when you later start the server without the `dev` profile. That server refuses `caas_dev-demo-key`, because the key is public, so nobody can open trading-partner with it.
+
 > **The dev secrets are public.** `dev-admin-key`, `caas_dev-demo-key`, the Vault logins and `dev-master-password` are written in this repository. That's why the dev profile sets `server.address` to `127.0.0.1`, and why Vault listens on 127.0.0.1 too: only programs on this machine can reach them. Don't override it with `--server.address` or `SERVER_ADDRESS` while the dev profile is on. Without the profile, the server listens on every interface and its Vault login comes from the environment.
 
 > **Keep Vault's data safe.** Every key in the database is wrapped by `caas-master`, which exists only in Vault. Vault keeps its data in the Docker volume `learning-crypto_caas-vault-data`, and its unseal key and root token in `learning-crypto_caas-vault-init`. Losing either makes every key unreadable, and with them everything they encrypted. `docker compose down -v` deletes both.
@@ -89,6 +91,11 @@ Vault holds the server's two secrets. Postgres keeps everything else, and none o
 - ***The server signs in with AppRole.*** Its policy lets it encrypt, decrypt and rewrap with `caas-master`, and read `secret/caas/server`. It can't read, rotate or export the master key. When its token expires or is revoked, it signs in again.
 - ***`vault/init.sh` sets Vault up.*** `docker-compose.yml` runs it in the `vault-init` container on every `up`. The first time, it initialises Vault with a single unseal key. After that, it unseals Vault and adds anything missing. It keeps what's already there, such as a changed admin key or password, except the two policies and caas-server's AppRole role, which it writes back as the script has them.
 - ***The web UI is at http://127.0.0.1:8200/ui.*** Sign in with the method **Username**, user `admin` and password `admin`. Under **transit**, `caas-master` shows the master key's versions and has **Rotate**. Under **secret**, `caas/server` holds the admin key.
+- ***The UI follows your desktop's dark mode.*** Vault 2.2.2 Community hides the **Appearance** switch that Enterprise has. For a light UI, paste this into the browser console (F12) on the Vault tab:
+  ```js
+  localStorage.setItem("vault:prefs:theme", JSON.stringify("light")); location.reload();
+  ```
+  The browser keeps it for that address only: `localhost` and `127.0.0.1` count as two sites. Firefox asks you to type `allow pasting` first. `localStorage.removeItem("vault:prefs:theme")` goes back to following the desktop.
 - ***The audit log records every request,*** with secrets replaced by HMACs: `docker exec caas-vault cat /vault/logs/audit.log`.
 - ***The root token stays in its volume.*** If you need it: `docker run --rm --user root --entrypoint cat -v learning-crypto_caas-vault-init:/init hashicorp/vault:2.2.2 /init/root-token`.
 
