@@ -20,6 +20,10 @@ On the tab pages, a "Switch application ▾" menu at the right of the tabs lists
 
 If caas-server can't be reached, the console still starts, and its pages answer 503 with a page that says "CaaS server is unreachable".
 
+The console has no login: it trusts whoever can reach it on 127.0.0.1. To keep web pages in your browser out, it answers 403 in two cases:
+- a request addressed to any host but `localhost`, `127.0.0.1` or `[::1]`, which is how a page that points its own domain at 127.0.0.1 (DNS rebinding) reaches it;
+- a form posted from another site.
+
 ## How do I start it?
 
 1. Start caas-server first, as [its README](../caas-server/README.md#how-do-i-start-it) says.

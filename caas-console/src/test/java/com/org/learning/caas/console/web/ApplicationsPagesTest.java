@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -137,6 +138,22 @@ class ApplicationsPagesTest extends ConsolePageTest {
         mvc.perform(post("/apps").param("name", "orders-service").param("owner", "team-orders")
                         .header("Origin", "http://localhost").header("Sec-Fetch-Site", "same-origin"))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    /**
+     * A web page can point its own domain at 127.0.0.1 (DNS rebinding). The browser then treats the console as that
+     * page's own site, so the cross-site check passes, but every request still names the page's domain as its Host.
+     */
+    @Test
+    void requestsAddressedToAnotherHostAreRefused() throws Exception {
+        mvc.perform(get("/apps").header("Host", "evil.example:8081")).andExpect(status().isForbidden());
+        mvc.perform(post("/apps").param("name", "evil").param("owner", "x").header("Host", "evil.example:8081")
+                        .header("Origin", "http://evil.example:8081").header("Sec-Fetch-Site", "same-origin"))
+                .andExpect(status().isForbidden());
+        assertThat(caas.calls).isEmpty();
+        for (String host : List.of("localhost:8081", "127.0.0.1:8081", "[::1]:8081")) {
+            mvc.perform(get("/apps").header("Host", host)).andExpect(status().isOk());
+        }
     }
 
     @Test
