@@ -114,6 +114,19 @@ public class CryptoService {
         }
     }
 
+    /**
+     * Checks the signature, then signs the same message under the target: the given alias, or else the newest key of
+     * the signing key's rotation chain. A signature that doesn't match is {@code SIGNATURE_INVALID}: signing it anew
+     * would turn a forgery into a valid signature.
+     */
+    public CaasJws resign(Application caller, byte[] message, String signatureToken, String targetAlias) {
+        Verified source = verify(caller, message, signatureToken);
+        if (!source.valid()) {
+            throw new CaasException(ErrorCode.SIGNATURE_INVALID, "the signature does not match the message");
+        }
+        return sign(caller, targetOf(source.alias(), targetAlias), message);
+    }
+
     /** A random data key of {@code keyBits} (128 or 256; missing means 256), encrypted under a wrapping key. */
     public DataKey generateDataKey(Application caller, String alias, Integer keyBits) {
         int bits = keyBits == null ? 256 : keyBits;
@@ -157,11 +170,16 @@ public class CryptoService {
     private CaasJwe reseal(Application caller, String text, KeyUsage usage, byte[] aad, String targetAlias) {
         Opened source = openToken(caller, text, usage, aad);
         try {
-            String target = targetAlias == null || targetAlias.isBlank() ? keys.chainHead(source.alias()) : targetAlias;
-            return seal(usableKey(caller, target, usage, Direction.PROTECT), source.bytes(), aad);
+            return seal(usableKey(caller, targetOf(source.alias(), targetAlias), usage, Direction.PROTECT),
+                    source.bytes(), aad);
         } finally {
             Arrays.fill(source.bytes(), (byte) 0);
         }
+    }
+
+    /** Where data moves to: the alias asked for, or else the newest key of the source's rotation chain. */
+    private String targetOf(String sourceAlias, String targetAlias) {
+        return targetAlias == null || targetAlias.isBlank() ? keys.chainHead(sourceAlias) : targetAlias;
     }
 
     /** The rule every keyed operation applies, in this order: ownership, usage, then status. */

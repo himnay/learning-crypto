@@ -68,13 +68,15 @@ public class CryptoKeyRepository {
     }
 
     /**
-     * Points {@code alias} at its successor, only if it has none yet. Two concurrent rotations of one key can't both
-     * win: the second finds {@code rotated_to} already set and gets {@code false}.
+     * Points {@code alias} at its successor and sets when its grace ends, only if it has no successor yet. Two
+     * concurrent rotations of one key can't both win: the second finds {@code rotated_to} already set and gets
+     * {@code false}.
      */
-    public boolean markRotated(String alias, String rotatedTo, Instant at) {
-        return jdbc.sql("update crypto_key set rotated_to = :rotatedTo, rotated_at = :at, updated_at = :at"
-                        + " where alias = :alias and rotated_to is null")
+    public boolean markRotated(String alias, String rotatedTo, Instant expiresAt, Instant at) {
+        return jdbc.sql("update crypto_key set rotated_to = :rotatedTo, expires_at = :expiresAt, rotated_at = :at,"
+                        + " updated_at = :at where alias = :alias and rotated_to is null")
                 .param("rotatedTo", rotatedTo)
+                .param("expiresAt", Timestamps.write(expiresAt))
                 .param("at", Timestamps.write(at))
                 .param("alias", alias)
                 .update() == 1;

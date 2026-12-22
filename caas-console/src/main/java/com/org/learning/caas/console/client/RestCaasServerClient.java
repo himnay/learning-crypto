@@ -1,5 +1,6 @@
 package com.org.learning.caas.console.client;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,10 +86,10 @@ public class RestCaasServerClient implements CaasServerClient {
     }
 
     @Override
-    public KeyView rotateKey(String alias, int validityYears) {
+    public KeyView rotateKey(String alias, int validityYears, Instant oldKeyExpiresAt) {
         return call(() -> rest.post().uri("/api/v1/admin/keys/{alias}/rotate", alias)
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(new RotateKeyBody(validityYears))
+                .body(new RotateKeyBody(validityYears, oldKeyExpiresAt))
                 .retrieve().body(KeyView.class));
     }
 
@@ -135,7 +136,7 @@ public class RestCaasServerClient implements CaasServerClient {
     record CreateKeyBody(String profile, String environment, int validityYears, String description) {
     }
 
-    record RotateKeyBody(int validityYears) {
+    record RotateKeyBody(int validityYears, Instant oldKeyExpiresAt) {
     }
 
     /** The two members of the server's problem details that the console shows. */

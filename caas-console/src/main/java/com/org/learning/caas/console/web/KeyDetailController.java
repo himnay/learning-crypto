@@ -1,8 +1,11 @@
 package com.org.learning.caas.console.web;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import java.util.function.Supplier;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -53,15 +56,24 @@ public class KeyDetailController {
         return "key-rotate";
     }
 
-    /** Without a validity the new key gets the old key's, as the server would give it. */
+    /**
+     * Without a validity the new key gets the old key's, as the server would give it. The old key works through the
+     * whole of {@code oldKeyLastDay}; without one, or on the day it expires anyway, it keeps its own expiry.
+     */
     @PostMapping("/rotate")
     public String rotate(@PathVariable UUID id, @PathVariable String alias,
-            @RequestParam(required = false) Integer validityYears, RedirectAttributes redirect) {
+            @RequestParam(required = false) Integer validityYears,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate oldKeyLastDay,
+            RedirectAttributes redirect) {
         try {
             KeyView old = keyOf(id, alias);
-            KeyView fresh = caas.rotateKey(alias, validityYears == null ? old.validityYears() : validityYears);
+            Instant earlierEnd = oldKeyLastDay == null || oldKeyLastDay.equals(dates.dateOf(old.expiresAt()))
+                    ? null : dates.endOf(oldKeyLastDay);
+            KeyView fresh = caas.rotateKey(alias, validityYears == null ? old.validityYears() : validityYears,
+                    earlierEnd);
             redirect.addFlashAttribute("message", "Rotated. New alias " + fresh.alias() + " is Active; " + alias
-                    + " " + labels.graceUse(old) + " only until " + dates.day(old.expiresAt()) + ".");
+                    + " " + labels.graceUse(old) + " only until "
+                    + dates.day(earlierEnd == null ? old.expiresAt() : earlierEnd) + ".");
             return "redirect:" + keyPage(id, fresh.alias());
         } catch (CaasServerException e) {
             redirect.addFlashAttribute("error", e.detail());

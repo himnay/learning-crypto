@@ -14,7 +14,7 @@
     <form class="card form" method="post"
           th:action="@{/apps/{id}/keys/{alias}/rotate(id=${app.id},alias=${key.alias})}">
         <div class="alert warning" role="alert"
-             th:text="|A new alias becomes Active. This alias ${@labels.graceUse(key)} only until ${@dates.day(key.expiresAt)}. ${@labels.remedy(key)} before then.|">
+             th:text="|A new alias becomes Active. This alias ${@labels.graceUse(key)} only until ${@dates.day(key.expiresAt)}. ${@labels.remedy(key)} before then. You can choose an earlier day below.|">
             A new alias becomes Active.</div>
 
         <label for="validityYears">Validity of the new key</label>
@@ -22,6 +22,12 @@
             <option th:each="y : ${validities}" th:value="${y}" th:selected="${y == key.validityYears}"
                     th:text="${y == 1} ? '1 year' : |${y} years|">2 years</option>
         </select>
+
+        <label for="oldKeyLastDay">Last day of the old key</label>
+        <input type="date" id="oldKeyLastDay" name="oldKeyLastDay" th:value="${@dates.dateOf(key.expiresAt)}"
+               th:min="${@dates.today()}" th:max="${@dates.dateOf(key.expiresAt)}">
+        <p class="hint">The old key can stop earlier than its own expiry, never later. You can't change this day after
+            rotating.</p>
 
         <div class="actions">
             <button class="button primary" type="submit">Rotate key</button>

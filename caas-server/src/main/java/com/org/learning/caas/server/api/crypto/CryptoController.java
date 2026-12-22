@@ -16,6 +16,7 @@ import com.org.learning.caas.server.api.crypto.CryptoDtos.HashRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.HashResponse;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.PlaintextResponse;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.ReencryptRequest;
+import com.org.learning.caas.server.api.crypto.CryptoDtos.ResignRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.SignRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.SignatureResponse;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.VerifyRequest;
@@ -40,7 +41,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @RestController
 @RequestMapping("/api/v1/crypto")
 @Tag(name = "Crypto",
-        description = "Encrypt, decrypt, re-encrypt, decode, sign, verify and hash. Takes an application key.")
+        description = "Encrypt, decrypt, re-encrypt, decode, sign, verify, re-sign and hash. Takes an application key.")
 @SecurityRequirement(name = OpenApiConfig.API_KEY)
 public class CryptoController {
 
@@ -99,6 +100,16 @@ public class CryptoController {
         Verified verified = crypto.verify(caller, Base64Fields.required("message", request.message()),
                 request.signature());
         return new VerifyResponse(verified.alias(), verified.valid());
+    }
+
+    /** The signing counterpart of {@code reencrypt}. A signature that doesn't match is refused, never replaced. */
+    @PostMapping("/resign")
+    public SignatureResponse resign(
+            @Parameter(hidden = true) @RequestAttribute(ApiKeyInterceptor.CALLER) Application caller,
+            @RequestBody ResignRequest request) {
+        CaasJws signature = crypto.resign(caller, Base64Fields.required("message", request.message()),
+                request.signature(), request.targetKeyAlias());
+        return new SignatureResponse(signature.header().kid(), signature.compact());
     }
 
     /** Uses no key; the caller still authenticates with its API key. */

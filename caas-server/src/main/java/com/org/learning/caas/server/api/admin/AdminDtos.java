@@ -30,7 +30,10 @@ public final class AdminDtos {
     }
 
     public record RotateKeyRequest(
-            @Schema(description = "1 or 2; defaults to the old key's validity", example = "1") Integer validityYears) {
+            @Schema(description = "1 or 2; defaults to the old key's validity", example = "1") Integer validityYears,
+            @Schema(description = "When the old key stops verifying, decrypting and unwrapping. Defaults to its own "
+                    + "expiry, and can only be earlier. It can't be changed later", example = "2027-03-31T23:59:59Z")
+            Instant oldKeyExpiresAt) {
     }
 
     public record ApplicationResponse(UUID id, String name, String owner, String description, String apiKeyPrefix,

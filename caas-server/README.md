@@ -14,6 +14,7 @@ Every call sends a key in the `X-API-Key` header. An application uses its own AP
 | `POST /api/v1/crypto/decrypt` | application | Opens a JWE ciphertext. The key comes from the token's `kid` |
 | `POST /api/v1/crypto/reencrypt` | application | Re-encrypts a ciphertext, for example after a rotation, without returning the plaintext |
 | `POST /api/v1/crypto/sign`, `/verify` | application | An HMAC signature as a detached JWS, and its check |
+| `POST /api/v1/crypto/resign` | application | Checks a signature, then signs the message with the newest key, for example after a rotation |
 | `POST /api/v1/crypto/datakey` | application | A fresh data key, both in plaintext and wrapped as a JWE (`typ` `caas-dek`) |
 | `POST /api/v1/crypto/datakey/decrypt`, `/rewrap` | application | Unwraps a data key, or wraps it again under another key |
 | `POST /api/v1/crypto/hash` | application | The digest of `data` with the named `algorithm` |

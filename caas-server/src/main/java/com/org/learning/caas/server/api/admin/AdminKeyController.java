@@ -57,11 +57,15 @@ public class AdminKeyController {
         return view(keys.get(alias));
     }
 
-    /** The body is optional; without a validity the new key takes the old key's. */
+    /**
+     * The body is optional. Without a validity the new key takes the old key's; without an expiry the old key keeps
+     * its own.
+     */
     @PostMapping("/keys/{alias}/rotate")
     @ResponseStatus(HttpStatus.CREATED)
     public KeyView rotate(@PathVariable String alias, @RequestBody(required = false) RotateKeyRequest request) {
-        return view(keys.rotate(alias, request == null ? null : request.validityYears()));
+        return view(request == null ? keys.rotate(alias, null, null)
+                : keys.rotate(alias, request.validityYears(), request.oldKeyExpiresAt()));
     }
 
     @PostMapping("/keys/{alias}/disable")

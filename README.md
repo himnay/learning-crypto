@@ -187,7 +187,7 @@ You need JDK 27 or later and Maven 3.9 or later. The CaaS modules' tests also ne
 
 ```bash
 git clone https://github.com/himnay/learning-crypto.git && cd learning-crypto
-mvn verify                                                  # compile with -Xlint:all, run all 668 tests (needs Docker)
+mvn verify                                                  # compile with -Xlint:all, run all 713 tests (needs Docker)
 mvn -q -pl crypto-core verify                               # the library alone: 514 tests in ~4 s
 mvn -q -pl crypto-core compile exec:java                    # CryptoTour: every algorithm and attack, printed
 mvn -q -pl crypto-core test -Dtest=PaddingOracleAttackTest  # one test class
@@ -1968,6 +1968,7 @@ The **crypto API** takes an application's API key in the `X-API-Key` header. Bin
 | `POST /api/v1/crypto/reencrypt` | `ciphertext`, `aad?`, `targetKeyAlias?` | `keyAlias`, `ciphertext` |
 | `POST /api/v1/crypto/sign` | `keyAlias`, `message` | `keyAlias`, `signature` (a detached JWS) |
 | `POST /api/v1/crypto/verify` | `message`, `signature` | `keyAlias`, `valid` (a mismatch is `valid: false`, not an error) |
+| `POST /api/v1/crypto/resign` | `message`, `signature`, `targetKeyAlias?` | `keyAlias`, `signature` (a mismatch is 422 `SIGNATURE_INVALID`) |
 | `POST /api/v1/crypto/datakey` | `keyAlias` (an `AES256-KW` key), `keyBits?` (128 or 256) | `keyAlias`, `plaintextKey`, `encryptedKey` |
 | `POST /api/v1/crypto/datakey/decrypt` | `encryptedKey` | `keyAlias`, `plaintextKey` |
 | `POST /api/v1/crypto/datakey/rewrap` | `encryptedKey`, `targetKeyAlias?` | `keyAlias`, `encryptedKey` |
@@ -1984,7 +1985,7 @@ The **admin API** takes the admin API key. The console uses it:
 | `POST /api/v1/admin/apps/{appId}/keys` | Create a key (`profile`, `environment`, `validityYears`, `description?`) |
 | `GET /api/v1/admin/apps/{appId}/keys?environment=&status=&profile=` | The key inventory, most recently changed first |
 | `GET /api/v1/admin/keys/{alias}` | One key, with its rotation chain |
-| `POST /api/v1/admin/keys/{alias}/rotate` | Rotate (`validityYears?`). The answer is the new key |
+| `POST /api/v1/admin/keys/{alias}/rotate` | Rotate (`validityYears?`, `oldKeyExpiresAt?`). The answer is the new key |
 | `POST /api/v1/admin/keys/{alias}/disable`, `/enable` | Emergency stop, and its undo |
 
 A key's profile fixes what it does:
@@ -2054,10 +2055,11 @@ A key also has an environment (`DEV`, `SIT`, `UAT` or `PROD`) and a validity of 
 <a id="caas-rotation"></a>
 ### <span style="color:hsl(45,80%,50%)">14.5 How do rotation and grace work?</span>
 
-- ***Rotating makes a new alias.*** The new key gets the same application, profile and environment, and it becomes Active. The old key goes into Grace but keeps its own expiry date, so several aliases can exist side by side. The console shows the old key's row as `Grace → 20261210202543466`, naming its successor.
+- ***Rotating makes a new alias.*** The new key gets the same application, profile and environment, and it becomes Active. The old key goes into Grace until its own expiry date, or an earlier one you choose, so several aliases can exist side by side. The console shows the old key's row as `Grace → 20261210202543466`, naming its successor.
+- ***You can end the old key early.*** Rotate takes `oldKeyExpiresAt`; in the console it is **Last day of the old key**, and that whole day counts. It can't be later than the key's own expiry, and it can't be changed after rotating.
 - ***Status is worked out from the key and the clock***, and never stored, so nothing has to run on a schedule. Expired wins over Disabled, Disabled over Grace, and Grace over Active:
 
-  | Status | encrypt, sign, `datakey` | decrypt, verify, `datakey/decrypt` | source of `reencrypt`, `rewrap` | target of `reencrypt`, `rewrap` |
+  | Status | encrypt, sign, `datakey` | decrypt, verify, `datakey/decrypt` | source of `reencrypt`, `rewrap`, `resign` | target of `reencrypt`, `rewrap`, `resign` |
   |---|---|---|---|---|
   | Active | yes | yes | yes | yes |
   | Grace | **no**: `KEY_ROTATED`, naming the new alias | yes | yes | no |
@@ -2073,7 +2075,7 @@ A key also has an environment (`DEV`, `SIT`, `UAT` or `PROD`) and a validity of 
 - ***Rotation due*** marks an Active key with 90 days or fewer left. The console shows it as a badge, and the API as `rotationDue`.
 
 > [!WARNING]
-> Data still encrypted under a key on that key's expiry day can never be decrypted again. Move it before then: `reencrypt` moves ciphertexts to the newest key, and `datakey/rewrap` does the same for encrypted data keys. Both follow the `rotatedTo` chain, and the plaintext never leaves CaaS. The console shows the date each Grace key stops working.
+> Data still encrypted under a key on that key's expiry day can never be decrypted again. Move it before then: `reencrypt` moves ciphertexts to the newest key, and `datakey/rewrap` does the same for encrypted data keys. `resign` does it for signatures: it needs the message, and refuses a signature that doesn't match. All three follow the `rotatedTo` chain, and `reencrypt` never shows the plaintext outside CaaS. The console shows the date each Grace key stops working.
 
 > [!WARNING]
 > Every key in the database is wrapped by the master key `caas-master`, which exists only in Vault. Vault keeps its data in the Docker volume `learning-crypto_caas-vault-data`, and its unseal key and root token in `learning-crypto_caas-vault-init`. If you lose either, you lose every key, and with them all the data encrypted under them. Back them up, away from the database backups. Outside the dev profile, caas-server won't start without its Vault login, `CAAS_VAULT_ROLE_ID` and `CAAS_VAULT_SECRET_ID`.

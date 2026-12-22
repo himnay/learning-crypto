@@ -11,6 +11,7 @@ import com.org.learning.caas.server.api.crypto.CryptoDtos.DataKeyResponse;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.EncryptRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.HashRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.PlaintextResponse;
+import com.org.learning.caas.server.api.crypto.CryptoDtos.ResignRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.SignRequest;
 import com.org.learning.caas.server.api.crypto.CryptoDtos.VerifyRequest;
 
@@ -29,6 +30,7 @@ class CryptoDtosTest {
                 new PlaintextResponse(alias, secret),
                 new SignRequest(alias, secret),
                 new VerifyRequest(secret, "eyJ..c2ln"),
+                new ResignRequest(secret, "eyJ..c2ln", alias),
                 new HashRequest("SHA-256", secret),
                 new DataKeyResponse(alias, secret, "eyJ.a.b.c.d"),
                 new DataKeyPlaintextResponse(alias, secret))) {

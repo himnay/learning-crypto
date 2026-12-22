@@ -127,14 +127,15 @@ public final class FakeCaasServerClient implements CaasServerClient {
     }
 
     @Override
-    public KeyView rotateKey(String alias, int validityYears) {
-        changing("rotateKey", alias, validityYears);
+    public KeyView rotateKey(String alias, int validityYears, Instant oldKeyExpiresAt) {
+        changing("rotateKey", alias, validityYears, oldKeyExpiresAt);
         KeyView old = requireKey(alias);
         KeyView fresh = new KeyView(ROTATED_ALIAS, old.applicationId(), old.profile(), old.format(), old.usage(),
                 "ACTIVE", false, old.environment(), old.description(), NOW, plusYears(NOW, validityYears),
                 validityYears, alias, null, null, NOW, NOW);
         keys.put(alias, new KeyView(old.alias(), old.applicationId(), old.profile(), old.format(), old.usage(), "GRACE",
-                false, old.environment(), old.description(), old.effectiveAt(), old.expiresAt(), old.validityYears(),
+                false, old.environment(), old.description(), old.effectiveAt(),
+                oldKeyExpiresAt == null ? old.expiresAt() : oldKeyExpiresAt, old.validityYears(),
                 old.rotatedFrom(), fresh.alias(), NOW, old.createdAt(), NOW));
         keys.put(fresh.alias(), fresh);
         return fresh;

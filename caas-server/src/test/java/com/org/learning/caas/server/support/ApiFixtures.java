@@ -2,6 +2,7 @@ package com.org.learning.caas.server.support;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.http.MediaType;
@@ -66,6 +67,24 @@ public class ApiFixtures {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.alias");
+    }
+
+    /** Rotates a key and ends the old one's grace at {@code oldKeyExpiresAt}; returns the new alias. */
+    public String rotate(String alias, Instant oldKeyExpiresAt) throws Exception {
+        String body = post("/api/v1/admin/keys/" + alias + "/rotate", IntegrationTest.ADMIN_KEY,
+                        json("{'oldKeyExpiresAt':'%s'}".formatted(oldKeyExpiresAt)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.alias");
+    }
+
+    /** Signs through the crypto API with the application's key and returns the detached JWS. */
+    public String sign(App app, String alias, String messageB64) throws Exception {
+        String body = post("/api/v1/crypto/sign", app.apiKey(),
+                        json("{'keyAlias':'%s','message':'%s'}".formatted(alias, messageB64)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.signature");
     }
 
     /** Encrypts through the crypto API with the application's key and returns the token. */

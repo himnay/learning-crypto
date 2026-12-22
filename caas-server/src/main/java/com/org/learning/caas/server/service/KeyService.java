@@ -90,11 +90,11 @@ public class KeyService {
 
     /**
      * Creates the successor of an Active key and puts the old key in Grace, in one transaction. The old key keeps
-     * its own expiry. If two rotations race, {@code markRotated} lets exactly one win; the other rolls back its new
-     * key and gets {@code CONFLICT}.
+     * its own expiry, unless {@code oldKeyExpiresAt} brings it forward; it can't be put back later. If two rotations
+     * race, {@code markRotated} lets exactly one win; the other rolls back its new key and gets {@code CONFLICT}.
      */
-    public KeyRecord rotate(String alias, Integer validityYears) {
-        return withFreshAlias(() -> transactions.execute(status -> rotateOnce(alias, validityYears)));
+    public KeyRecord rotate(String alias, Integer validityYears, Instant oldKeyExpiresAt) {
+        return withFreshAlias(() -> transactions.execute(status -> rotateOnce(alias, validityYears, oldKeyExpiresAt)));
     }
 
     public KeyRecord disable(String alias) {
@@ -133,7 +133,7 @@ public class KeyService {
         return new CaasException(ErrorCode.KEY_NOT_FOUND, "no key " + alias);
     }
 
-    private KeyRecord rotateOnce(String alias, Integer validityYears) {
+    private KeyRecord rotateOnce(String alias, Integer validityYears, Instant oldKeyExpiresAt) {
         KeyRecord old = get(alias);
         Instant now = now();
         switch (KeyLifecycle.statusOf(old, now)) {
@@ -145,13 +145,30 @@ public class KeyService {
             case EXPIRED -> throw new CaasException(ErrorCode.KEY_EXPIRED, "key " + alias + " has expired");
         }
         int validity = validityYears == null ? old.validityYears() : requireValidity(validityYears);
+        Instant graceEnd = graceEnd(old, oldKeyExpiresAt, now);
         KeyRecord fresh = newKey(aliases.next(), old.applicationId(), old.profile(), old.environment(),
                 old.description(), now, validity, old.alias());
         keys.insert(fresh);
-        if (!keys.markRotated(old.alias(), fresh.alias(), now)) {
+        if (!keys.markRotated(old.alias(), fresh.alias(), graceEnd, now)) {
             throw new CaasException(ErrorCode.CONFLICT, "key " + alias + " was rotated by another request");
         }
         return fresh;
+    }
+
+    /** When the old key stops: its own expiry, or the earlier time asked for. Never in the past, never later. */
+    private static Instant graceEnd(KeyRecord old, Instant requested, Instant now) {
+        if (requested == null) {
+            return old.expiresAt();
+        }
+        Instant end = requested.truncatedTo(ChronoUnit.MILLIS);
+        if (!end.isAfter(now)) {
+            throw new CaasException(ErrorCode.INVALID_REQUEST, "oldKeyExpiresAt must be in the future");
+        }
+        if (end.isAfter(old.expiresAt())) {
+            throw new CaasException(ErrorCode.INVALID_REQUEST,
+                    "oldKeyExpiresAt must not be after the key's own expiry, " + old.expiresAt());
+        }
+        return end;
     }
 
     private KeyRecord setDisabled(String alias, boolean disabled) {

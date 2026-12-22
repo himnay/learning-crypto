@@ -130,7 +130,32 @@ class KeyPagesTest extends ConsolePageTest {
         mvc.perform(post(KEYS + "/20261209171050847/rotate").param("validityYears", "2"))
                 .andExpect(redirectedUrl(KEYS + "/20261209120000002"))
                 .andExpect(flash().attribute("message", containsString("09 DEC 2028")));
-        assertThat(caas.calls).contains("rotateKey|20261209171050847|2");
+        assertThat(caas.calls).contains("rotateKey|20261209171050847|2|null");
+    }
+
+    @Test
+    void rotateFormOffersDaysFromTodayToTheKeysOwnExpiry() throws Exception {
+        mvc.perform(get(KEYS + "/20260301080000000/rotate")).andExpect(content().string(allOf(
+                containsString("name=\"oldKeyLastDay\""), containsString("value=\"2027-03-01\""),
+                containsString("min=\"2026-12-09\""), containsString("max=\"2027-03-01\""))));
+    }
+
+    /** The old key works through the whole of the chosen day. */
+    @Test
+    void rotatingCanEndTheOldKeyEarlier() throws Exception {
+        mvc.perform(post(KEYS + "/20260301080000000/rotate").param("validityYears", "1")
+                        .param("oldKeyLastDay", "2027-01-31"))
+                .andExpect(flash().attribute("message", containsString("verifies only until 31 JAN 2027")));
+        assertThat(caas.calls).contains("rotateKey|20260301080000000|1|2027-01-31T23:59:59.999Z");
+    }
+
+    /** The form starts on the key's own last day, whose end may be later than its expiry: that keeps the expiry. */
+    @Test
+    void theKeysOwnLastDayOrNoDayKeepsItsExpiry() throws Exception {
+        mvc.perform(post(KEYS + "/20260301080000000/rotate").param("validityYears", "1")
+                .param("oldKeyLastDay", "2027-03-01"));
+        mvc.perform(post(KEYS + "/20261209171050847/rotate").param("validityYears", "2").param("oldKeyLastDay", ""));
+        assertThat(caas.calls).contains("rotateKey|20260301080000000|1|null", "rotateKey|20261209171050847|2|null");
     }
 
     @Test

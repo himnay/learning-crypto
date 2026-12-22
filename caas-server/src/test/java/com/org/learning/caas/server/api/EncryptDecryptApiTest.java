@@ -170,6 +170,19 @@ class EncryptDecryptApiTest extends IntegrationTest {
     }
 
     @Test
+    void graceEndsEarlyWhenTheRotationAsksForIt() throws Exception {
+        var app = fixtures.registerApp();
+        String old = fixtures.createKey(app.id(), "JWE-A256KW", "PROD", 2);
+        String token = fixtures.encrypt(app, old, "aGVsbG8=");
+        Instant end = Instant.parse("2027-03-31T00:00:00Z");
+        fixtures.rotate(old, end);
+        clock.set(end.minusMillis(1));
+        decrypt(app, token, null).andExpect(status().isOk());
+        clock.set(end);
+        decrypt(app, token, null).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("KEY_EXPIRED"));
+    }
+
+    @Test
     void disabledKeyRefusesEncryptAndDecrypt() throws Exception {
         var app = fixtures.registerApp();
         String alias = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 1);

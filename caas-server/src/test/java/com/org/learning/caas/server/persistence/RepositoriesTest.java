@@ -76,9 +76,12 @@ class RepositoriesTest extends IntegrationTest {
         KeyRecord k1 = key(alias(), a.id(), MutableClock.START), k2 = key(alias(), a.id(), MutableClock.START),
                 k3 = key(alias(), a.id(), MutableClock.START);
         List.of(k1, k2, k3).forEach(keys::insert);
-        assertThat(keys.markRotated(k1.alias(), k2.alias(), MutableClock.START)).isTrue();
-        assertThat(keys.markRotated(k1.alias(), k3.alias(), MutableClock.START)).isFalse();
-        assertThat(keys.findByAlias(k1.alias()).orElseThrow().rotatedTo()).isEqualTo(k2.alias());
+        Instant end = MutableClock.START.plus(Duration.ofDays(30));
+        assertThat(keys.markRotated(k1.alias(), k2.alias(), end, MutableClock.START)).isTrue();
+        assertThat(keys.markRotated(k1.alias(), k3.alias(), end.plusSeconds(1), MutableClock.START)).isFalse();
+        KeyRecord rotated = keys.findByAlias(k1.alias()).orElseThrow();
+        assertThat(rotated.rotatedTo()).isEqualTo(k2.alias());
+        assertThat(rotated.expiresAt()).isEqualTo(end);
     }
 
     @Test

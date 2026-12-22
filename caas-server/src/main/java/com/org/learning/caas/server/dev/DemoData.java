@@ -86,7 +86,7 @@ public class DemoData implements ApplicationRunner {
         key(payments, "JWE-A128KW", "SIT", 1, "Customer emails", daysBefore(now, 33));
         key(payments, "HMAC-SHA256", "PROD", 2, "Payment webhooks", daysBefore(now, 29));
         String rotated = key(payments, "JWE-A256KW", "DEV", 1, "Card numbers", daysBefore(now, 24));
-        on(daysBefore(now, 9)).rotate(rotated, null);
+        on(daysBefore(now, 9)).rotate(rotated, null, null);
         key(payments, "AES256-KW", "PROD", 2, "Statement data keys", daysBefore(now, 18));
         key(payments, "HMAC-SHA512", "UAT", 1, "Settlement files", daysBefore(now, 13));
         String disabled = key(payments, "JWE-A128KW", "DEV", 1, "Refund notes", daysBefore(now, 6));

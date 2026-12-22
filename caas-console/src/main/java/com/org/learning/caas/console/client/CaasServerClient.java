@@ -1,5 +1,6 @@
 package com.org.learning.caas.console.client;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,7 +27,8 @@ public interface CaasServerClient {
 
     KeyView createKey(UUID appId, String profile, String environment, int validityYears, String description);
 
-    KeyView rotateKey(String alias, int validityYears);
+    /** Returns the new key. A null {@code oldKeyExpiresAt} leaves the old key its own expiry. */
+    KeyView rotateKey(String alias, int validityYears, Instant oldKeyExpiresAt);
 
     KeyView disableKey(String alias);
 

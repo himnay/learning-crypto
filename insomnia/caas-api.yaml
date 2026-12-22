@@ -568,6 +568,35 @@ collection:
               insomnia.expect(insomnia.response.json().valid).to.eql(true);
           });
       settings: *id001
+    - url: '{{ _.base_url }}/api/v1/crypto/resign'
+      name: Re-sign
+      meta:
+        id: req_5c1e7d90a4b84f3e9d26b7f0c83a1e54
+        sortKey: 650
+        description: 'Checks the signature, then signs the message with the newest key of its key''s rotation chain: use it
+          after rotating the signing key. Add `"targetKeyAlias"` to pick the key. Saves the new `signature`.'
+      method: POST
+      body:
+        mimeType: application/json
+        text: |
+          {
+            "message": "{{ _.message }}",
+            "signature": "{{ _.signature }}"
+          }
+      headers:
+      - name: Content-Type
+        value: application/json
+      - name: X-API-Key
+        value: '{{ _.app_api_key }}'
+      scripts:
+        afterResponse: |
+          insomnia.test("200 OK", () => {
+              insomnia.expect(insomnia.response.code).to.eql(200);
+          });
+          if (insomnia.response.code === 200) {
+              insomnia.environment.set("signature", insomnia.response.json().signature);
+          }
+      settings: *id001
     - url: '{{ _.base_url }}/api/v1/crypto/hash'
       name: Hash
       meta:

@@ -154,6 +154,33 @@ class AdminKeyApiTest extends IntegrationTest {
     }
 
     @Test
+    void rotateCanBringTheOldKeysExpiryForward() throws Exception {
+        var app = fixtures.registerApp();
+        String old = fixtures.createKey(app.id(), "HMAC-SHA256", "PROD", 2);
+        String fresh = fixtures.rotate(old, Instant.parse("2027-03-31T00:00:00Z"));
+        fixtures.get("/api/v1/admin/keys/" + old, ADMIN_KEY)
+                .andExpect(jsonPath("$.status").value("GRACE"))
+                .andExpect(jsonPath("$.expiresAt").value("2027-03-31T00:00:00Z"));
+        fixtures.get("/api/v1/admin/keys/" + fresh, ADMIN_KEY)
+                .andExpect(jsonPath("$.expiresAt").value("2028-12-09T12:00:00Z"));
+    }
+
+    /** The clock stands at 2026-12-09T12:00Z, and the key expires two years later. */
+    @Test
+    void rotateRefusesAnOldKeyExpiryThatIsPastOrLaterThanItsOwn() throws Exception {
+        var app = fixtures.registerApp();
+        String old = fixtures.createKey(app.id(), "HMAC-SHA256", "PROD", 2);
+        for (String end : List.of("2026-12-09T12:00:00Z", "2028-12-09T12:00:00.001Z", "next week")) {
+            fixtures.post("/api/v1/admin/keys/" + old + "/rotate", ADMIN_KEY, json("{'oldKeyExpiresAt':'%s'}".formatted(end)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+        fixtures.get("/api/v1/admin/keys/" + old, ADMIN_KEY)
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.expiresAt").value("2028-12-09T12:00:00Z"));
+        fixtures.rotate(old, Instant.parse("2028-12-09T12:00:00Z"));
+    }
+
+    @Test
     void onlyActiveKeysRotate() throws Exception {
         var app = fixtures.registerApp();
         String rotated = fixtures.createKey(app.id(), "JWE-A256KW", "DEV", 2);

@@ -59,11 +59,23 @@ class RestCaasServerClientTest {
     }
 
     @Test
+    void rotateSendsTheOldKeysExpiry() {
+        server.expect(requestTo("http://caas.test/api/v1/admin/keys/20261209171050847/rotate"))
+                .andExpect(method(HttpMethod.POST)).andExpect(jsonPath("$.validityYears").value(2))
+                .andExpect(jsonPath("$.oldKeyExpiresAt").value("2027-03-31T23:59:59.999Z"))
+                .andRespond(withStatus(HttpStatus.CREATED).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"alias\":\"20261209171050848\",\"rotationDue\":false,\"validityYears\":2}"));
+        assertThat(client.rotateKey("20261209171050847", 2, Instant.parse("2027-03-31T23:59:59.999Z")).alias())
+                .isEqualTo("20261209171050848");
+        server.verify();
+    }
+
+    @Test
     void problemResponsesBecomeCaasServerExceptions() {
         server.expect(requestTo("http://caas.test/api/v1/admin/keys/20261209171050847/rotate"))
                 .andRespond(withStatus(HttpStatus.CONFLICT).contentType(MediaType.APPLICATION_PROBLEM_JSON)
                         .body("{\"code\":\"KEY_EXPIRED\",\"detail\":\"key 20261209171050847 expired\"}"));
-        assertThatThrownBy(() -> client.rotateKey("20261209171050847", 2))
+        assertThatThrownBy(() -> client.rotateKey("20261209171050847", 2, null))
                 .isInstanceOfSatisfying(CaasServerException.class, e -> {
                     assertThat(e.status()).isEqualTo(409);
                     assertThat(e.code()).isEqualTo("KEY_EXPIRED");

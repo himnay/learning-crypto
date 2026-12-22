@@ -1,6 +1,6 @@
 # Insomnia collection
 
-[`caas-api.yaml`](caas-api.yaml) is an [Insomnia](https://insomnia.rest) collection for the CaaS REST API. It covers caas-server's 21 endpoints, its OpenAPI document and four Vault calls. It has an environment for each of DEV, SIT, UAT and PROD, and it carries every secret the requests need on the local dev stack. Every request works on its own: there's nothing to run first. Insomnia 13 reads it (format `collection.insomnia.rest/5.0`, as of 2026).
+[`caas-api.yaml`](caas-api.yaml) is an [Insomnia](https://insomnia.rest) collection for the CaaS REST API. It covers caas-server's 22 endpoints, its OpenAPI document and four Vault calls. It has an environment for each of DEV, SIT, UAT and PROD, and it carries every secret the requests need on the local dev stack. Every request works on its own: there's nothing to run first. Insomnia 13 reads it (format `collection.insomnia.rest/5.0`, as of 2026).
 
 ## How do I use it?
 
@@ -38,7 +38,7 @@
 ## Which requests change state?
 
 - ***The first request that needs something creates it:*** an application, keys, or a Vault login. After that, only requests that create something add rows: **Register application**, the **Create** requests, **Rotate encryption key**. Each application's name ends in a timestamp, because names are unique.
-- ***Rotate, Disable and Enable act on the encryption key*** (`enc_key_alias`). The old key goes into Grace: it still decrypts, verifies and unwraps until its own expiry. **Re-encrypt** and **Rewrap data key** then move a ciphertext or a data key to the new key.
+- ***Rotate, Disable and Enable act on the encryption key*** (`enc_key_alias`). The old key goes into Grace: it still decrypts, verifies and unwraps until its own expiry, or the earlier `oldKeyExpiresAt` you add to the body. **Re-encrypt** and **Rewrap data key** then move a ciphertext or a data key to the new key, and **Re-sign** does it for a signature.
 - ***Disable stops the key completely*** until **Enable**: Encrypt and Decrypt with it fail in between.
 
 ## How do I change it?

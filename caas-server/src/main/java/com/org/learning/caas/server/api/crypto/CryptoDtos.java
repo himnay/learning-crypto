@@ -80,6 +80,17 @@ public final class CryptoDtos {
         }
     }
 
+    public record ResignRequest(@Schema(description = BASE64, example = "aGVsbG8=") String message,
+            @Schema(description = "The current signature, a detached JWS: header..signature") String signature,
+            @Schema(description = "Defaults to the newest key of the signing key's rotation chain", example = ALIAS)
+            String targetKeyAlias) {
+
+        @Override
+        public String toString() {
+            return "ResignRequest[message=****, signature=" + signature + ", targetKeyAlias=" + targetKeyAlias + "]";
+        }
+    }
+
     public record VerifyResponse(String keyAlias, boolean valid) {
     }
 
