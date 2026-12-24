@@ -18,7 +18,7 @@ It opens on an application's Key inventory: the tabs Details and Key inventory, 
 
 On the tab pages, a "Switch application ▾" menu at the right of the tabs lists the other applications, then All applications and Register application. The header links to Key inventory and Applications. The console remembers the last application in a cookie, `caas-app` (HttpOnly, SameSite=Lax, kept for a year).
 
-If caas-server can't be reached, the console still starts, and its pages answer 503 with a page that says "CaaS server is unreachable".
+The console starts even when caas-server is down. Whenever the server can't be reached, or doesn't answer within 10 seconds, the page answers 503 and says "CaaS server is unreachable". After such a timeout, look at the key again before you repeat an action like a rotation: the server may still have carried it out.
 
 The console has no login: it trusts whoever can reach it on 127.0.0.1. To keep web pages in your browser out, it answers 403 in two cases:
 - a request addressed to any host but `localhost`, `127.0.0.1` or `[::1]`, which is how a page that points its own domain at 127.0.0.1 (DNS rebinding) reaches it;

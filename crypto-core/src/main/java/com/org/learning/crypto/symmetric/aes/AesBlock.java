@@ -23,9 +23,7 @@ public final class AesBlock {
 
     /** @param key 16, 24 or 32 bytes */
     public AesBlock(byte[] key) {
-        if (key.length != 16 && key.length != 24 && key.length != 32) {
-            throw new IllegalArgumentException("AES keys are 16, 24 or 32 bytes, got " + key.length);
-        }
+        AesKeys.requireKeyLength(key.length);
         try {
             SecretKeySpec spec = new SecretKeySpec(key, "AES");
             encryptor = Cipher.getInstance("AES/ECB/NoPadding");

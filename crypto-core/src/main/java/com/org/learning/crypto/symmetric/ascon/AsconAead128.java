@@ -18,8 +18,8 @@ import java.util.Arrays;
  *
  * <p>A sponge, like SHA-3, but over a small 320-bit state of five 64-bit words, with a permutation of only XOR,
  * AND, NOT and rotations: cheap in hardware and naturally constant-time. Key, nonce and tag are all 16 bytes. The
- * key is mixed in again at the end, so recovering one internal state does not directly give away the key. The same permutation also
- * gives a hash (Ascon-Hash256) and an XOF (Ascon-XOF128). Not in the JDK (as of Java 27).
+ * key is mixed in again at the end, so recovering one internal state does not directly give away the key. The same
+ * permutation also gives a hash (Ascon-Hash256) and an XOF (Ascon-XOF128). Not in the JDK (as of Java 27).
  */
 public final class AsconAead128 implements AeadCipher {
 

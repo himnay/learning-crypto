@@ -5,8 +5,6 @@ import com.org.learning.crypto.hash.password.PasswordHasher;
 import com.org.learning.crypto.hash.password.PhcString;
 import org.bouncycastle.crypto.generators.SCrypt;
 
-import java.nio.CharBuffer;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -83,7 +81,7 @@ public final class Scrypt implements PasswordHasher {
     }
 
     private static byte[] deriveFromChars(char[] password, byte[] salt, int logN, int r, int p, int length) {
-        byte[] passwordBytes = toUtf8(password);
+        byte[] passwordBytes = Bytes.utf8(password);
         try {
             return derive(passwordBytes, salt, 1 << logN, r, p, length);
         } finally {
@@ -97,12 +95,5 @@ public final class Scrypt implements PasswordHasher {
         params.put("r", String.valueOf(r));
         params.put("p", String.valueOf(p));
         return params;
-    }
-
-    private static byte[] toUtf8(char[] password) {
-        var buffer = StandardCharsets.UTF_8.encode(CharBuffer.wrap(password));
-        byte[] bytes = new byte[buffer.remaining()];
-        buffer.get(bytes);
-        return bytes;
     }
 }

@@ -3,6 +3,7 @@ package com.org.learning.crypto.symmetric.aes.ccm;
 import com.org.learning.crypto.common.Bytes;
 import com.org.learning.crypto.common.CryptoException;
 import com.org.learning.crypto.symmetric.AeadCipher;
+import com.org.learning.crypto.symmetric.aes.AesKeys;
 import org.bouncycastle.crypto.InvalidCipherTextException;
 import org.bouncycastle.crypto.engines.AESEngine;
 import org.bouncycastle.crypto.modes.CCMBlockCipher;
@@ -38,9 +39,7 @@ public final class AesCcm implements AeadCipher {
 
     /** @param tagLength 4, 6, 8, 10, 12, 14 or 16 bytes; short tags only where every byte counts on the wire */
     public AesCcm(byte[] key, int tagLength) {
-        if (key.length != 16 && key.length != 24 && key.length != 32) {
-            throw new IllegalArgumentException("AES keys are 16, 24 or 32 bytes, got " + key.length);
-        }
+        AesKeys.requireKeyLength(key.length);
         if (tagLength < 4 || tagLength > 16 || tagLength % 2 != 0) {
             throw new IllegalArgumentException("CCM tags are 4, 6, ..., 16 bytes, got " + tagLength);
         }

@@ -59,7 +59,8 @@ public final class AesKeys {
         return key;
     }
 
-    static void requireKeyLength(int bytes) {
+    /** The one check every AES class makes on raw key bytes. */
+    public static void requireKeyLength(int bytes) {
         if (bytes != 16 && bytes != 24 && bytes != 32) {
             throw new IllegalArgumentException(
                     "AES keys are 16, 24 or 32 bytes (128, 192 or 256 bits), got " + bytes + " bytes");

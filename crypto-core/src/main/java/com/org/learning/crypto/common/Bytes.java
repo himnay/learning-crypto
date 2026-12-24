@@ -1,7 +1,11 @@
 package com.org.learning.crypto.common;
 
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.HexFormat;
 
 /**
@@ -81,6 +85,21 @@ public final class Bytes {
 
     public static byte[] utf8(String text) {
         return text.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * A password as UTF-8. The caller wipes the result after use; the encoder's buffer, a second copy of the
+     * password, is wiped here. It has room for the longest encoding (3 bytes per char), because
+     * {@code Charset.encode} leaves an unwiped copy behind each time its buffer has to grow.
+     */
+    public static byte[] utf8(char[] password) {
+        ByteBuffer encoded = ByteBuffer.allocate(3 * password.length);
+        StandardCharsets.UTF_8.newEncoder()
+                .onMalformedInput(CodingErrorAction.REPLACE)
+                .encode(CharBuffer.wrap(password), encoded, true);
+        byte[] bytes = Arrays.copyOf(encoded.array(), encoded.position());
+        Arrays.fill(encoded.array(), (byte) 0);
+        return bytes;
     }
 
     public static String utf8String(byte[] bytes) {

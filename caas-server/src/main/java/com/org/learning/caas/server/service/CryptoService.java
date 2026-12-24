@@ -10,7 +10,6 @@ import com.org.learning.caas.server.domain.Application;
 import com.org.learning.caas.server.domain.CaasJwe;
 import com.org.learning.caas.server.domain.CaasJws;
 import com.org.learning.caas.server.domain.Direction;
-import com.org.learning.caas.server.domain.HashAlgorithm;
 import com.org.learning.caas.server.domain.JoseCrypto;
 import com.org.learning.caas.server.domain.JweHeader;
 import com.org.learning.caas.server.domain.JwsHeader;
@@ -24,8 +23,8 @@ import com.org.learning.crypto.common.Bytes;
 import com.org.learning.crypto.common.CryptoException;
 
 /**
- * Encrypt, decrypt, re-encrypt, sign, verify and data keys for a calling application, and hashing. Every keyed
- * operation applies the same rules in the same order: the key must exist and be the caller's (otherwise the one
+ * Encrypt, decrypt, re-encrypt, sign, verify and data keys for a calling application. Every keyed operation
+ * applies the same rules in the same order: the key must exist and be the caller's (otherwise the one
  * {@code KEY_NOT_FOUND} answer), have the right usage, and have a status that allows the operation. Opening a token
  * then checks it against the key's own profile; a header never chooses the algorithm. Unwrapped key material is
  * zeroed after every use.
@@ -145,11 +144,6 @@ public class CryptoService {
     /** Moves an encrypted data key to the target: the given alias, or else the newest key of its rotation chain. */
     public CaasJwe rewrapDataKey(Application caller, String encryptedKeyToken, String targetAlias) {
         return reseal(caller, encryptedKeyToken, KeyUsage.WRAP_UNWRAP, NO_AAD, targetAlias);
-    }
-
-    /** Needs no key. An unknown algorithm is {@code INVALID_REQUEST}. */
-    public byte[] hash(String algorithm, byte[] data) {
-        return HashAlgorithm.fromName(algorithm).function().hash(data);
     }
 
     /**

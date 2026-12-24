@@ -4,8 +4,7 @@ import com.org.learning.crypto.common.Bytes;
 import com.org.learning.crypto.hash.password.PasswordHasher;
 import org.bouncycastle.crypto.generators.OpenBSDBCrypt;
 
-import java.nio.CharBuffer;
-import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 
 /**
  * bcrypt (Provos and Mazières, 1999), through Bouncy Castle. Built on Blowfish's expensive key schedule, run
@@ -63,6 +62,8 @@ public final class Bcrypt implements PasswordHasher {
     }
 
     static int utf8Length(char[] password) {
-        return StandardCharsets.UTF_8.encode(CharBuffer.wrap(password)).remaining();
+        byte[] encoded = Bytes.utf8(password);
+        Arrays.fill(encoded, (byte) 0);
+        return encoded.length;
     }
 }

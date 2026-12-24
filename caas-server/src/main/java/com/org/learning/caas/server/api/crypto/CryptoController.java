@@ -115,8 +115,8 @@ public class CryptoController {
     /** Uses no key; the caller still authenticates with its API key. */
     @PostMapping("/hash")
     public HashResponse hash(@RequestBody HashRequest request) {
-        String algorithm = HashAlgorithm.fromName(request.algorithm()).displayName();
-        byte[] digest = crypto.hash(algorithm, Base64Fields.required("data", request.data()));
-        return new HashResponse(algorithm, Bytes.hex(digest));
+        HashAlgorithm algorithm = HashAlgorithm.fromName(request.algorithm());
+        byte[] digest = algorithm.function().hash(Base64Fields.required("data", request.data()));
+        return new HashResponse(algorithm.displayName(), Bytes.hex(digest));
     }
 }

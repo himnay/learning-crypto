@@ -64,13 +64,15 @@ import com.org.learning.crypto.symmetric.tripledes.TripleDes;
 import com.org.learning.crypto.symmetric.twofish.Twofish;
 
 import javax.crypto.SecretKey;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 /**
  * A guided tour: every algorithm in the repository on one input, then the attack demos. Run it with
- * {@code mvn -q compile exec:java}. The tests are the proof; this is the quick look.
+ * {@code mvn -q -pl crypto-core compile exec:java} from the repository root. The tests are the proof; this is the
+ * quick look.
  */
 public final class CryptoTour {
 
@@ -205,7 +207,7 @@ public final class CryptoTour {
         byte[] picture = EcbPatternLeak.picture(padlock);
         List<String> ecb = EcbPatternLeak.render(new AesEcb(key).encrypt(picture), 24, padlock.size());
         byte[] cbcMessage = new AesCbc(key).encrypt(picture);
-        byte[] cbcCiphertext = java.util.Arrays.copyOfRange(cbcMessage, 16, cbcMessage.length);
+        byte[] cbcCiphertext = Arrays.copyOfRange(cbcMessage, 16, cbcMessage.length);
         List<String> cbc = EcbPatternLeak.render(cbcCiphertext, 24, padlock.size());
         System.out.println("  The ECB penguin: one character per 16-byte block");
         System.out.printf("  %-26s %-26s %s%n", "plaintext", "AES-ECB", "AES-CBC");
@@ -219,7 +221,7 @@ public final class CryptoTour {
         byte[] message = Bytes.utf8("user=alice&role=user");
         byte[] naiveTag = Sha2.SHA_256.hash(Bytes.concat(secret, message));
         var forgery = LengthExtensionAttack.forge(message, naiveTag, secret.length, Bytes.utf8("&role=admin"));
-        boolean naiveAccepts = java.security.MessageDigest.isEqual(
+        boolean naiveAccepts = MessageDigest.isEqual(
                 Sha2.SHA_256.hash(Bytes.concat(secret, forgery.message())), forgery.tag());
         boolean hmacAccepts = new Hmac(Hmac.Algorithm.HMAC_SHA256, secret).verify(forgery.message(), forgery.tag());
         System.out.println("\n  Length extension: forged \"...&role=admin\" without the secret");

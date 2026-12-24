@@ -1,5 +1,6 @@
 package com.org.learning.crypto.hash.password;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,5 +49,19 @@ class PhcStringTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> PhcString.parse(ARGON2).intParam("x"))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("error messages end up in logs, so they never repeat the salt or the hash")
+    void errorMessagesNeverContainTheSaltOrTheHash() {
+        String hash = ARGON2.substring(ARGON2.lastIndexOf('$') + 1);
+        String salt = "c2FsdHNhbHRzYWx0c2FsdA";
+
+        assertThatThrownBy(() -> PhcString.parse(ARGON2.substring(1))).message().doesNotContain(hash);
+        assertThatThrownBy(() -> PhcString.parse(ARGON2.replace("t=2", "t"))).message().doesNotContain(hash);
+        assertThatThrownBy(() -> PhcString.parse("$argon2id$v=19$" + salt + "$" + hash)).message()
+                .doesNotContain(salt).doesNotContain(hash);
+        assertThatThrownBy(() -> PhcString.parse(ARGON2 + "$extra")).message().doesNotContain(hash);
+        assertThatThrownBy(() -> PhcString.parse(ARGON2).intParam("x")).message().doesNotContain(hash);
     }
 }

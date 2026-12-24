@@ -12,7 +12,7 @@
         <div class="actions top">
             <a class="button primary" th:if="${key.status == 'ACTIVE'}"
                th:href="@{/apps/{id}/keys/{alias}/rotate(id=${app.id},alias=${key.alias})}">Rotate key</a>
-            <form method="post" th:unless="${key.status == 'DISABLED'}"
+            <form method="post" th:if="${key.status == 'ACTIVE' or key.status == 'GRACE'}"
                   th:action="@{/apps/{id}/keys/{alias}/disable(id=${app.id},alias=${key.alias})}">
                 <button class="button danger" type="submit">Disable</button>
             </form>

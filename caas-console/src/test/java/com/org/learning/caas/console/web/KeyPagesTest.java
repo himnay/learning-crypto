@@ -83,6 +83,19 @@ class KeyPagesTest extends ConsolePageTest {
                 containsString("36 days"), containsString("Disable"), not(containsString("Rotate key")))));
     }
 
+    /** An expired key stays expired, whatever the operator does: Disable or Enable would change nothing. */
+    @Test
+    void anExpiredKeyOffersNoActions() throws Exception {
+        Instant expiry = FakeCaasServerClient.NOW.minusSeconds(86_400);
+        KeyView expired = new KeyView("20251208120000000", FakeCaasServerClient.APP_ID, "JWE-A256KW", "AES 256",
+                List.of("ENCRYPT", "DECRYPT"), "EXPIRED", false, "PROD", null, expiry.minusSeconds(31_536_000), expiry,
+                1, null, null, null, expiry, expiry);
+        caas.keys.put(expired.alias(), expired);
+        mvc.perform(get(KEYS + "/" + expired.alias())).andExpect(content().string(allOf(
+                containsString("It refuses every operation, for good"), not(containsString("Rotate key")),
+                not(containsString("/disable\"")), not(containsString("/enable\"")))));
+    }
+
     /** The admin key can read every application's keys; a page under one application shows only its own. */
     @Test
     void keyOfAnotherApplicationIsNotShownUnderThisOne() throws Exception {

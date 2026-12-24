@@ -1,6 +1,11 @@
 spring:
   application:
     name: caas-console
+  http:
+    clients:
+      # Without these, a caas-server that accepts the connection but never answers would hang every page.
+      connect-timeout: 2s
+      read-timeout: 10s
 
 # The console is for operators on this machine: it listens on loopback only.
 server:

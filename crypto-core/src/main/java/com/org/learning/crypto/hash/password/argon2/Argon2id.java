@@ -6,8 +6,6 @@ import com.org.learning.crypto.hash.password.PhcString;
 import org.bouncycastle.crypto.generators.Argon2BytesGenerator;
 import org.bouncycastle.crypto.params.Argon2Parameters;
 
-import java.nio.CharBuffer;
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -112,7 +110,7 @@ public final class Argon2id implements PasswordHasher {
 
     private static byte[] deriveFromChars(char[] password, byte[] salt, int memoryKiB, int iterations,
                                           int parallelism, int length) {
-        byte[] passwordBytes = toUtf8(password);
+        byte[] passwordBytes = Bytes.utf8(password);
         try {
             return derive(passwordBytes, salt, memoryKiB, iterations, parallelism, length, null, null);
         } finally {
@@ -126,12 +124,5 @@ public final class Argon2id implements PasswordHasher {
         params.put("t", String.valueOf(iterations));
         params.put("p", String.valueOf(parallelism));
         return params;
-    }
-
-    private static byte[] toUtf8(char[] password) {
-        var buffer = StandardCharsets.UTF_8.encode(CharBuffer.wrap(password));
-        byte[] bytes = new byte[buffer.remaining()];
-        buffer.get(bytes);
-        return bytes;
     }
 }

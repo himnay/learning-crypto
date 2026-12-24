@@ -3,6 +3,7 @@ package com.org.learning.crypto.hash.keyed.gmac;
 import com.org.learning.crypto.common.Bytes;
 import com.org.learning.crypto.common.CryptoException;
 import com.org.learning.crypto.hash.keyed.MacFunction;
+import com.org.learning.crypto.symmetric.aes.AesKeys;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
@@ -30,9 +31,7 @@ public final class AesGmac implements MacFunction {
 
     /** @param key 16, 24 or 32 bytes */
     public AesGmac(byte[] key) {
-        if (key.length != 16 && key.length != 24 && key.length != 32) {
-            throw new IllegalArgumentException("AES keys are 16, 24 or 32 bytes, got " + key.length);
-        }
+        AesKeys.requireKeyLength(key.length);
         this.key = new SecretKeySpec(key, "AES");
     }
 

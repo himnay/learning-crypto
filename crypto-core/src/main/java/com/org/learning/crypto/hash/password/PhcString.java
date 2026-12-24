@@ -42,11 +42,12 @@ public record PhcString(String id, Integer version, Map<String, String> params, 
         return hash.clone();
     }
 
+    /** Error messages never repeat {@code encoded}: they end up in logs, and it holds the salt and the hash. */
     public static PhcString parse(String encoded) {
         String[] parts = encoded.split("\\$");
         // "$id$v=19$params$salt$hash".split("\\$") gives ["", id, "v=19", params, salt, hash]
         if (parts.length < 5 || !parts[0].isEmpty()) {
-            throw new IllegalArgumentException("not a PHC string: " + encoded);
+            throw new IllegalArgumentException("not a PHC string: it must look like $id$v=…$params$salt$hash");
         }
         int next = 1;
         String id = parts[next++];
@@ -58,12 +59,12 @@ public record PhcString(String id, Integer version, Map<String, String> params, 
         for (String pair : parts[next++].split(",")) {
             String[] keyValue = pair.split("=", 2);
             if (keyValue.length != 2) {
-                throw new IllegalArgumentException("bad PHC parameter '" + pair + "' in " + encoded);
+                throw new IllegalArgumentException("bad PHC parameters: expected name=value pairs");
             }
             params.put(keyValue[0], keyValue[1]);
         }
         if (parts.length != next + 2) {
-            throw new IllegalArgumentException("expected salt and hash at the end of " + encoded);
+            throw new IllegalArgumentException("a PHC string ends with exactly a salt and a hash");
         }
         return new PhcString(id, version, params, DECODER.decode(parts[next]), DECODER.decode(parts[next + 1]));
     }
@@ -71,7 +72,7 @@ public record PhcString(String id, Integer version, Map<String, String> params, 
     public int intParam(String name) {
         String value = params.get(name);
         if (value == null) {
-            throw new IllegalArgumentException("PHC string has no '" + name + "' parameter: " + this);
+            throw new IllegalArgumentException("PHC string of " + id + " has no '" + name + "' parameter");
         }
         return Integer.parseInt(value);
     }
