@@ -1,0 +1,5 @@
+flowchart LR
+    n1["nonce ‖ counter"] --> e1["AES(K)"] --> x1(("⊕")) --> c1["C₁"]
+    p1["P₁"] --> x1
+    n2["nonce ‖ counter + 1"] --> e2["AES(K)"] --> x2(("⊕")) --> c2["C₂"]
+    p2["P₂"] --> x2

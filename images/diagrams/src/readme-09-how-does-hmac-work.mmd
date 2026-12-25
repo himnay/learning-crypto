@@ -1,0 +1,8 @@
+flowchart LR
+    k["K' = the key padded<br/>to the block size"] --> xi(("⊕ ipad"))
+    k --> xo(("⊕ opad"))
+    xi --> hi["H"]
+    msg["message"] --> hi
+    hi -->|"inner hash"| ho["H"]
+    xo --> ho
+    ho --> tag(["tag"])

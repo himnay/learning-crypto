@@ -1,0 +1,5 @@
+flowchart LR
+    k["bytepad(encode_string(K))<br/>a full block of key"] --> cs["cSHAKE128 or cSHAKE256<br/>N = 'KMAC', S = customization"]
+    x["message"] --> cs
+    l["right_encode(L)"] --> cs
+    cs --> t(["L bits of tag"])

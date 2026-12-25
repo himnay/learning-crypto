@@ -1,0 +1,11 @@
+flowchart LR
+    hdr["header JSON<br/>alg · enc · kid · typ"] -->|"base64url"| p1["① protected header"]
+    cek(["fresh 256-bit CEK<br/>one message only"]) --> kw["AES Key Wrap"]
+    kek[("long-lived key<br/>named by kid")] --> kw
+    kw --> p2["② encrypted key"]
+    cek --> gcm["AES-256-GCM"]
+    msg["plaintext"] --> gcm
+    p1 -->|"text of ① as<br/>associated data"| gcm
+    gcm --> p3["③ IV"]
+    gcm --> p4["④ ciphertext"]
+    gcm --> p5["⑤ tag"]

@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant C as Caller
+    participant S as Crypto service
+    participant K as Key store
+    C->>S: decrypt(token)
+    S->>S: check the shape: size, five parts, exact header
+    S->>K: the key named by kid
+    K-->>S: the key, rotated or not
+    S->>S: check the caller owns it, and that its usage,<br/>status and algorithm allow this
+    S->>S: unwrap ② to get the CEK
+    S->>S: open ④ with ③ and ⑤, and ① as associated data
+    S-->>C: plaintext

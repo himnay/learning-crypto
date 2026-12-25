@@ -1,0 +1,9 @@
+flowchart LR
+    n["nonce ‖ 2, 3, …"] --> ctr["AES(K): CTR keystream"] --> x(("⊕")) --> c["ciphertext"]
+    p["plaintext"] --> x
+    aad["AAD"] --> gh["GHASH, keyed with H = AES(K, 0¹²⁸),<br/>over AAD, ciphertext and both lengths"]
+    c --> gh
+    j0["nonce ‖ 1"] --> ej["AES(K)"]
+    gh --> xt(("⊕"))
+    ej --> xt
+    xt --> tag(["16-byte tag"])

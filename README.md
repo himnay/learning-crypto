@@ -181,27 +181,7 @@ Splunk reads the folder `logs` of this repo. `mvn spring-boot:run` always writes
 
 Start from what you need (choices current as of 2026):
 
-```mermaid
-flowchart TD
-    q{"What do you need?"}
-    q -->|"a fingerprint or checksum"| att{"Can an attacker<br/>change the data?"}
-    att -->|"no, only accidents"| crc["CRC-32C"]
-    att -->|"yes"| sha["SHA-256, or BLAKE3"]
-    q -->|"proof of who sent it"| kind{"What do both sides have?"}
-    kind -->|"a hash library"| hmac["HMAC-SHA256"]
-    kind -->|"only AES"| cmac["AES-CMAC"]
-    q -->|"to store a password"| argon["Argon2id<br/>(PBKDF2 under FIPS)"]
-    q -->|"more keys from one secret"| hkdf["HKDF"]
-    q -->|"hash-table keys users choose"| sip["SipHash"]
-    q -->|"to encrypt"| what{"What are you encrypting?"}
-    what -->|"messages or records"| nonce{"Can you keep<br/>nonces unique?"}
-    nonce -->|"yes, AES in hardware"| gcm["AES-256-GCM"]
-    nonce -->|"yes, no AES hardware"| chacha["ChaCha20-Poly1305"]
-    nonce -->|"no"| xchacha["XChaCha20-Poly1305<br/>or AES-GCM-SIV"]
-    what -->|"a disk sector"| xts["AES-XTS"]
-    what -->|"another key"| kw["AES-KW or AES-KWP"]
-    what -->|"data on a tiny device"| ascon["Ascon-AEAD128"]
-```
+<img src="images/diagrams/readme-01-which-algorithm-should-i-use.jpg" width="1000" alt="Which algorithm should I use?">
 
 The table gives the same choices in more detail, with what to avoid and the class to read:
 
@@ -269,45 +249,19 @@ Messages can be any length, but the function at the core of a hash takes a fixed
 
 **Merkle–Damgård** (MD5, SHA-1, SHA-2, RIPEMD-160, SM3) pads the message to whole 64- or 128-byte blocks and feeds them one after another through a compression function. Each step mixes one block into the state left by the step before:
 
-```mermaid
-flowchart LR
-    iv(["IV"]) --> f1["compress"]
-    b1["block 1"] --> f1
-    f1 -->|"state 1"| f2["compress"]
-    b2["block 2"] --> f2
-    f2 -->|"state 2 … n−1"| fn["compress"]
-    bn["block n<br/>ends with 0x80, zeros, bit length"] --> fn
-    fn -->|"state n"| d(["digest = the whole internal state"])
-```
+<img src="images/diagrams/readme-02-how-are-they-built-merkle-damg-rd-sponge-tree.jpg" width="700" alt="How are they built: Merkle–Damgård, sponge, tree?">
 
 The digest is the last state. In MD5, SHA-1, SHA-256 and SHA-512 that is the *whole* internal state, so anyone who has `H(x)` can carry on hashing from it. That is the length extension attack ([§4.4](#length-extension)).
 
 **Sponge** (SHA-3, SHAKE, Keccak-256, KMAC) keeps a 1600-bit state in two parts: a rate `r` that input and output touch, and a capacity `c` that never leaves. It absorbs `r` bits of input at a time and runs Keccak-f after each block. Then it squeezes out `r` bits at a time, for as much output as you ask for:
 
-```mermaid
-flowchart LR
-    s0(["state = 0<br/>r + c = 1600 bits"]) --> x1(("⊕"))
-    p1["input block 1 (r bits)"] --> x1
-    x1 --> k1["Keccak-f"] --> x2(("⊕"))
-    p2["last block + padding"] --> x2
-    x2 --> k2["Keccak-f"]
-    k2 -->|"squeeze"| z1["output: first r bits"]
-    k2 --> k3["Keccak-f"] -->|"squeeze"| z2["next r bits …"]
-```
+<img src="images/diagrams/readme-03-how-are-they-built-merkle-damg-rd-sponge-tree.jpg" width="566" alt="How are they built: Merkle–Damgård, sponge, tree?">
 
 The capacity stays hidden, so nobody can carry on from a published digest.
 
 **Tree** (BLAKE3) hashes 1 KiB chunks independently, so SIMD lanes and threads can work on many at once. Parent nodes combine pairs of results up to a root:
 
-```mermaid
-flowchart BT
-    c0["chunk 0 (1 KiB)"] --> p01["parent"]
-    c1["chunk 1"] --> p01
-    c2["chunk 2"] --> p23["parent"]
-    c3["chunk 3"] --> p23
-    p01 --> root(["root: any output length"])
-    p23 --> root
-```
+<img src="images/diagrams/readme-04-how-are-they-built-merkle-damg-rd-sponge-tree.jpg" width="796" alt="How are they built: Merkle–Damgård, sponge, tree?">
 
 BLAKE2 and BLAKE3 also resist length extension, because they flag the last block during finalization.
 
@@ -343,19 +297,7 @@ check : SHA-256(secret ‖ message') == tag'                 ✅ the server acce
 
 Only the length of the secret is missing, and it can be guessed:
 
-```mermaid
-sequenceDiagram
-    actor A as Attacker
-    participant S as Server
-    Note over S: signs with SHA-256(secret ‖ message)
-    S-->>A: "user=alice&role=user" and its tag
-    loop each guess of the secret's length, 1 to 64
-        A->>A: work out the glue, and resume SHA-256 to get tag'
-        A->>S: message ‖ glue ‖ "&role=admin", with tag'
-        S-->>A: rejected, until the guess is right
-    end
-    S-->>A: ✅ accepted as admin
-```
+<img src="images/diagrams/readme-05-how-does-a-length-extension-attack-forge-a-mac.jpg" width="900" alt="How does a length extension attack forge a MAC?">
 
 `LengthExtensionAttack.forge` does this with `Sha256FromScratch.continueFrom`. `LengthExtensionAttackTest` shows the naive server accepting the forgery, the unknown length being found by trying 1 to 64, and every guess failing against HMAC.
 
@@ -403,15 +345,7 @@ The last byte of the final block also gets `0x80`, the closing 1 of the `pad10*1
 
 `KeccakSponge` writes the whole sponge out by hand, and one class covers every row of the table. The state is a 5×5 grid of 64-bit lanes, and each of the 24 rounds has five steps:
 
-```mermaid
-flowchart LR
-    a(["5×5 lanes of 64 bits"]) --> theta["θ: XOR each bit with the<br/>parities of two nearby columns"]
-    theta --> rho["ρ: rotate each lane<br/>by a fixed amount"]
-    rho --> pi["π: move the lanes<br/>to new positions"]
-    pi --> chi["χ: a ⊕= ¬b ∧ c along each row<br/>(the only non-linear step)"]
-    chi --> iota["ι: XOR a round constant<br/>into one lane"]
-    iota -->|"24 rounds"| a
-```
+<img src="images/diagrams/readme-06-sha-3-shake-and-why-isn-t-ethereum-s-keccak-256.jpg" width="1000" alt="SHA-3, SHAKE, and why isn&#x27;t Ethereum&#x27;s Keccak-256 SHA3-256?">
 
 `KeccakTest` checks it against the JDK's SHA-3 for every input length from 0 to 300 bytes, against Bouncy Castle's Keccak, and against NIST's two-block example (200 bytes of `0xA3`). It also squeezes SHAKE output past one rate block.
 
@@ -435,15 +369,7 @@ Neither is FIPS-approved. If you need FIPS 140-3, stay with SHA-2 or SHA-3.
 
 Bitcoin made it permanent. An address hashes the public key twice, adds a version byte and a 4-byte checksum, and writes the result in Base58:
 
-```mermaid
-flowchart LR
-    pk["public key<br/>33 bytes, compressed"] --> sha["SHA-256"] --> rmd["RIPEMD-160"] --> h160["HASH160<br/>20 bytes"]
-    h160 --> ver["0x00 ‖ HASH160"]
-    ver --> chk["SHA-256(SHA-256(·)),<br/>first 4 bytes"]
-    ver --> cat["0x00 ‖ HASH160 ‖ checksum<br/>25 bytes"]
-    chk --> cat
-    cat --> b58["Base58<br/>(no 0, O, I or l)"] --> addr(["1PMycacnJaSqwwJqjawXBErnLsZ7RkXUAs"])
-```
+<img src="images/diagrams/readme-07-where-do-ripemd-160-and-sm3-still-matter.jpg" width="430" alt="Where do RIPEMD-160 and SM3 still matter?">
 
 `BitcoinAddress` builds this example, from the Bitcoin wiki, out of its public key, and `Ripemd160Test` shows the checksum catching a mistyped character. Each leading zero byte becomes a leading `1`, which is why these version-0 addresses start with `1`.
 
@@ -464,17 +390,7 @@ Use them against accidents and for speed, never against an attacker. They are mu
 
 **A CRC can be repaired after an edit.** It is linear: `crc(a ⊕ b) = crc(a) ⊕ crc(b) ⊕ crc(0…0)` for inputs of equal length. So `CrcForgery.forge(message, target)` can append four bytes that steer the CRC to any value it wants:
 
-```mermaid
-sequenceDiagram
-    actor M as Attacker in the middle
-    participant R as Receiver
-    Note over M: intercepts "pay alice 100 EUR"<br/>with CRC-32 b84b6df3
-    M->>M: edit it to "pay alice 900 EUR"
-    M->>M: CrcForgery appends 59997064
-    M->>R: "pay alice 900 EUR" ‖ 59997064, CRC field still b84b6df3
-    R->>R: recomputed CRC-32 is b84b6df3 ✅
-    Note over M,R: An HMAC tag over the same bytes would fail: fixing it needs the key
-```
+<img src="images/diagrams/readme-08-when-is-a-non-cryptographic-hash-like-crc-32-or.jpg" width="904" alt="When is a non-cryptographic hash like CRC-32 or MurmurHash3 the right tool?">
 
 `CrcForgeryTest` checks the linearity, forges 500 random targets, and shows an HMAC catching the same edit. This is how WEP fell: its integrity check was an encrypted CRC-32, and linearity let attackers flip ciphertext bits and patch the CRC to match (Borisov, Goldberg and Wagner, 2001).
 
@@ -546,16 +462,7 @@ K'   = H(K) if K is longer than the hash block, otherwise K; then zero-padded to
 HMAC = H( (K' ⊕ opad) ‖ H( (K' ⊕ ipad) ‖ message ) )        ipad = 0x36 repeated, opad = 0x5c repeated
 ```
 
-```mermaid
-flowchart LR
-    k["K' = the key padded<br/>to the block size"] --> xi(("⊕ ipad"))
-    k --> xo(("⊕ opad"))
-    xi --> hi["H"]
-    msg["message"] --> hi
-    hi -->|"inner hash"| ho["H"]
-    xo --> ho
-    ho --> tag(["tag"])
-```
+<img src="images/diagrams/readme-09-how-does-hmac-work.jpg" width="1000" alt="How does HMAC work?">
 
 The outer hash hides the inner state, and that is what defeats length extension.
 
@@ -603,31 +510,11 @@ If all you have is AES, the obvious MAC is **CBC-MAC**: encrypt the message in C
 
 With different lengths it can be forged. Take two one-block messages `m₁` and `m₂` with their tags `t₁` and `t₂`. The two-block message `m₁ ‖ (m₂ ⊕ t₁)` then has the tag `t₂`, because the first block's output is `t₁` and cancels the XOR:
 
-```mermaid
-sequenceDiagram
-    actor A as Attacker
-    participant S as Server using raw CBC-MAC
-    A->>S: please tag m1 and m2
-    S-->>A: t1 = AES(K, m1), t2 = AES(K, m2)
-    A->>A: forged = m1 ‖ (m2 ⊕ t1)
-    A->>S: forged, with tag t2
-    S->>S: AES(K, t1 ⊕ m2 ⊕ t1) = AES(K, m2) = t2
-    S-->>A: ✅ accepted, though nobody ever tagged it
-```
+<img src="images/diagrams/readme-10-how-does-cmac-fix-cbc-mac.jpg" width="789" alt="How does CMAC fix CBC-MAC?">
 
 **CMAC** (NIST SP 800-38B, RFC 4493) masks the last block with a subkey derived from the key. A tag is then no longer a value from the middle of the chain, and the trick stops working:
 
-```mermaid
-flowchart LR
-    zero["0¹²⁸"] --> L["L = AES(K, 0¹²⁸)"] --> K1["K1 = dbl(L)"] --> K2["K2 = dbl(K1)"]
-    m1["m₁"] --> e1["AES(K)"] --> x2(("⊕"))
-    m2["m₂"] --> x2
-    x2 --> e2["AES(K)"] --> x3(("⊕"))
-    mn["last block mₙ"] --> x3
-    K1 -.->|"if mₙ is a full block"| x3
-    K2 -.->|"if mₙ was padded with 10…0"| x3
-    x3 --> en["AES(K)"] --> tag(["16-byte tag"])
-```
+<img src="images/diagrams/readme-11-how-does-cmac-fix-cbc-mac.jpg" width="875" alt="How does CMAC fix CBC-MAC?">
 
 `dbl` doubles a number in GF(2¹²⁸): shift left one bit and, if a 1 fell off the top, XOR `0x87` into the last byte.
 
@@ -647,13 +534,7 @@ The price is a nonce. Every tag needs a fresh one, exactly as in GCM: a repeated
 - a **customization string** `S`, so one key can serve separate purposes, say `"login"` and `"export"`, without their tags ever matching;
 - the **output length** `L`, so a 16-byte tag is not a prefix of a 32-byte one.
 
-```mermaid
-flowchart LR
-    k["bytepad(encode_string(K))<br/>a full block of key"] --> cs["cSHAKE128 or cSHAKE256<br/>N = 'KMAC', S = customization"]
-    x["message"] --> cs
-    l["right_encode(L)"] --> cs
-    cs --> t(["L bits of tag"])
-```
+<img src="images/diagrams/readme-12-when-would-i-pick-gmac-or-kmac.jpg" width="803" alt="When would I pick GMAC or KMAC?">
 
 `Kmac` uses Bouncy Castle and matches all six NIST sample values. It refuses keys shorter than the security level: 16 bytes for KMAC128, 32 for KMAC256. `KmacTest` shows both separation properties.
 
@@ -666,15 +547,7 @@ Hash flooding ([§4.9](#non-crypto-hashes)) works because the attacker can predi
 
 Inside are four 64-bit words of state. Each 8-byte word of the message is mixed in with `c` rounds of add, rotate and XOR (a SipRound), and `d` more rounds finish the job:
 
-```mermaid
-flowchart LR
-    key["128-bit key k0, k1"] --> init["v0 … v3 = key words ⊕<br/>'somepseudorandomlygeneratedbytes'"]
-    init --> word{"next 8-byte word m<br/>(the last one holds the length)"}
-    word --> mix["v3 ⊕= m<br/>c × SipRound<br/>v0 ⊕= m"]
-    mix -->|"more words"| word
-    mix -->|"done"| fin["v2 ⊕= 0xff<br/>d × SipRound"]
-    fin --> out(["v0 ⊕ v1 ⊕ v2 ⊕ v3<br/>64-bit hash"])
-```
+<img src="images/diagrams/readme-13-what-is-siphash-and-why-does-a-hash-table-need.jpg" width="394" alt="What is SipHash, and why does a hash table need a key?">
 
 SipHash-2-4 (c = 2, d = 4) is the original. SipHash-1-3 is the faster variant that Rust's `HashMap` uses and, since 3.11, Python's `str` and `bytes` hashing. The Linux kernel uses SipHash too.
 
@@ -690,18 +563,7 @@ You often have one secret and need several keys: one to encrypt, one to authenti
 1. **Extract** concentrates the randomness of the input keying material (IKM), such as a Diffie–Hellman output, into one good key: `PRK = HMAC(salt, IKM)`. An empty salt means a string of zero bytes as long as the hash.
 2. **Expand** stretches the PRK to as many bytes as you need, with an `info` string that names the purpose: `T(i) = HMAC(PRK, T(i−1) ‖ info ‖ i)`. The limit is 255 blocks, which is 8,160 bytes with SHA-256.
 
-```mermaid
-flowchart LR
-    salt["salt (optional)"] --> ext["Extract<br/>HMAC(salt, IKM)"]
-    ikm["IKM<br/>a shared secret"] --> ext
-    ext --> prk["PRK"]
-    prk --> t1["T(1) = HMAC(PRK, info ‖ 0x01)"]
-    info["info<br/>'orders encryption key'"] --> t1
-    t1 --> t2["T(2) = HMAC(PRK, T(1) ‖ info ‖ 0x02)"]
-    prk --> t2
-    t1 --> okm(["OKM = the first L bytes<br/>of T(1) ‖ T(2) ‖ …"])
-    t2 --> okm
-```
+<img src="images/diagrams/readme-14-how-does-hkdf-turn-one-secret-into-many-keys.jpg" width="1000" alt="How does HKDF turn one secret into many keys?">
 
 A different `info` gives an unrelated key, as `HkdfTest` shows.
 
@@ -816,17 +678,7 @@ Old MD5 or SHA-1 hashes don't have to wait for logins. Store `argon2id(old_hash)
 
 The life of one stored password hash:
 
-```mermaid
-stateDiagram-v2
-    [*] --> Current : register, store hash(password)
-    Current --> Current : login, verify succeeds
-    Current --> Stale : policy raised (more memory or iterations)
-    Stale --> Current : next login, verify succeeds, needsRehash is true, store a new hash
-    [*] --> Legacy : imported unsalted MD5 or SHA-1
-    Legacy --> Wrapped : batch job, store argon2id(old hash)
-    Wrapped --> Current : next login, store argon2id(password)
-    Current --> [*] : account deleted
-```
+<img src="images/diagrams/readme-15-how-do-i-raise-the-work-factor-later.jpg" width="639" alt="How do I raise the work factor later?">
 
 <a id="password-usage"></a>
 ### <span style="color:hsl(120,60%,45%)">6.7 How do I use the password hashers?</span>
@@ -845,29 +697,7 @@ if (hasher.verify(attempt, stored)) {
 
 The same login as a sequence. A wrong password and an unknown user get the same answer, so nobody can probe for user names:
 
-```mermaid
-sequenceDiagram
-    actor U as User
-    participant L as Login service
-    participant DB as User store
-    participant H as PasswordHasher
-    U->>L: username and password
-    L->>DB: load the stored string
-    DB-->>L: $argon2id$v=19$m=…
-    L->>H: verify(password, stored)
-    alt wrong password
-        H-->>L: false
-        L-->>U: the same error as for an unknown user
-    else right password
-        H-->>L: true
-        opt needsRehash(stored)
-            L->>H: hash(password)
-            H-->>L: a new string
-            L->>DB: save it
-        end
-        L-->>U: logged in
-    end
-```
+<img src="images/diagrams/readme-16-how-do-i-use-the-password-hashers.jpg" width="1000" alt="How do I use the password hashers?">
 
 <a id="symmetric-encryption"></a>
 ## <span style="color:hsl(260,60%,65%)">7. 🔑 <a name="h-07-symmetric-encryption"><img src="images/icons/heading/README/07-symmetric-encryption.svg" height="36" align="middle" alt="Symmetric encryption"></a></span>
@@ -901,22 +731,7 @@ The sections below start inside AES, go through the modes from the worst (ECB) t
 
 AES-128 treats the 16-byte block as a 4×4 grid of bytes, the state, and scrambles it in 10 rounds (12 for AES-192, 14 for AES-256). Before the first round it XORs in round key `k0`, which is called key whitening. The last round skips MixColumns:
 
-```mermaid
-flowchart LR
-    p(["plaintext block"]) --> k0["AddRoundKey(k0)"]
-    subgraph rounds19["rounds 1–9"]
-        sb["SubBytes"] --> sr["ShiftRows"] --> mc["MixColumns"] --> ak["AddRoundKey(kᵢ)"]
-    end
-    subgraph round10["round 10"]
-        sb2["SubBytes"] --> sr2["ShiftRows"] --> ak2["AddRoundKey(k10)"]
-    end
-    k0 --> sb
-    ak -->|"next round"| sb
-    ak -->|"after round 9"| sb2
-    ak2 --> c(["ciphertext block"])
-    key(["key"]) --> ke["key expansion:<br/>11 round keys"]
-    ke -.-> k0 & ak & ak2
-```
+<img src="images/diagrams/readme-17-how-does-aes-work-inside.jpg" width="507" alt="How does AES work inside?">
 
 | Step | What it does | Why |
 |---|---|---|
@@ -985,12 +800,7 @@ The last block must be full, so CBC pads. **PKCS#7** appends N bytes of value N,
 
 After decrypting, the server checks the padding. If a caller can tell "bad padding" from "bad data", by an error code, a message or the timing, the server has become a **padding oracle**, and that one yes/no answer is enough to decrypt everything. The attacker controls `Cᵢ₋₁`, and decryption XORs it straight into the plaintext whose padding is checked:
 
-```mermaid
-flowchart LR
-    c1["C₁: the attacker's forged block"] --> x2(("⊕"))
-    c2["C₂"] --> d2["AES⁻¹(K)"] --> x2
-    x2 --> p2["P₂ = AES⁻¹(K, C₂) ⊕ C₁<br/>the server checks its padding"]
-```
+<img src="images/diagrams/readme-18-how-does-a-padding-oracle-decrypt-cbc-without.jpg" width="907" alt="How does a padding oracle decrypt CBC without the key?">
 
 The attack (Vaudenay, 2002) finds each block's bytes from last to first:
 
@@ -998,19 +808,7 @@ The attack (Vaudenay, 2002) finds each block's bytes from last to first:
 2. When the padding is valid, the last decrypted byte is `0x01`. So `AES⁻¹(Cᵢ)[15] = g ⊕ 0x01`, and the real plaintext byte is that value ⊕ the real `Cᵢ₋₁[15]`.
 3. Set that byte so it decrypts to `0x02`, and attack the byte before it. Repeat for all 16 bytes of every block.
 
-```mermaid
-sequenceDiagram
-    actor A as Attacker
-    participant S as Server
-    loop each byte of C₂, last byte first
-        loop guess g = 0 to 255, until the padding is valid
-            A->>S: forged C₁ with byte g, then C₂
-            S-->>A: "bad padding", or "bad data" if the padding was valid
-        end
-        A->>A: plaintext byte = g ⊕ padding value ⊕ real C₁ byte
-    end
-    Note over A,S: about 128 queries per byte, and the key never leaves the server
-```
+<img src="images/diagrams/readme-19-how-does-a-padding-oracle-decrypt-cbc-without.jpg" width="897" alt="How does a padding oracle decrypt CBC without the key?">
 
 The tour recovers a 43-byte message in about 6,000 queries; the exact count varies by run. `PaddingOracleAttack.decrypt(message, oracle)` implements the attack. It double-checks the last byte of each block, because a random `0x02 0x02` ending also counts as valid padding.
 
@@ -1025,13 +823,7 @@ The fix for both is an AEAD. If you must keep CBC, use encrypt-then-MAC: an HMAC
 
 These modes turn AES into a keystream generator: `C = P ⊕ keystream`. That needs no padding, so the ciphertext is as long as the plaintext. CTR is the simplest. It encrypts a nonce and a running counter, and XORs the result with the data:
 
-```mermaid
-flowchart LR
-    n1["nonce ‖ counter"] --> e1["AES(K)"] --> x1(("⊕")) --> c1["C₁"]
-    p1["P₁"] --> x1
-    n2["nonce ‖ counter + 1"] --> e2["AES(K)"] --> x2(("⊕")) --> c2["C₂"]
-    p2["P₂"] --> x2
-```
+<img src="images/diagrams/readme-20-what-goes-wrong-with-the-stream-modes-cfb-ofb.jpg" width="732" alt="What goes wrong with the stream modes CFB, OFB and CTR?">
 
 In CTR the keystream depends only on the key, the nonce and the counter, never on the data. Two problems follow:
 
@@ -1049,17 +841,7 @@ Don't use CTR on its own. Add a tag to it and you have GCM.
 
 They add a tag, which makes them AEADs. **AES-GCM is CTR encryption plus GHASH**, a polynomial MAC over GF(2¹²⁸) keyed with `H = AES(K, 0¹²⁸)`:
 
-```mermaid
-flowchart LR
-    n["nonce ‖ 2, 3, …"] --> ctr["AES(K): CTR keystream"] --> x(("⊕")) --> c["ciphertext"]
-    p["plaintext"] --> x
-    aad["AAD"] --> gh["GHASH, keyed with H = AES(K, 0¹²⁸),<br/>over AAD, ciphertext and both lengths"]
-    c --> gh
-    j0["nonce ‖ 1"] --> ej["AES(K)"]
-    gh --> xt(("⊕"))
-    ej --> xt
-    xt --> tag(["16-byte tag"])
-```
+<img src="images/diagrams/readme-21-what-do-gcm-ccm-and-gcm-siv-add.jpg" width="1000" alt="What do GCM, CCM and GCM-SIV add?">
 
 GCM needs one pass, runs in parallel and has hardware support (PCLMULQDQ). It is the default in TLS 1.3.
 
@@ -1092,16 +874,7 @@ The result is added to the input and written out little-endian, as 64 bytes of k
 
 **Poly1305** is the MAC. It needs a new key for every message, and gets it from ChaCha20 itself (RFC 8439 §2.8): the first 32 bytes of block 0. The data is encrypted from block 1 on:
 
-```mermaid
-flowchart LR
-    kn["key, nonce"] --> b0["ChaCha20 block 0"] --> pk["one-time Poly1305 key<br/>(the first 32 bytes)"]
-    kn --> bs["ChaCha20 blocks 1, 2, …"] --> x(("⊕")) --> c["ciphertext"]
-    p["plaintext"] --> x
-    aad["AAD"] --> poly["Poly1305 over<br/>AAD ‖ pad ‖ C ‖ pad ‖ lengths"]
-    c --> poly
-    pk --> poly
-    poly --> tag(["16-byte tag"])
-```
+<img src="images/diagrams/readme-22-how-does-chacha20-poly1305-work-and-when-do-i.jpg" width="1000" alt="How does ChaCha20-Poly1305 work, and when do I want XChaCha20?">
 
 `ChaCha20Poly1305FromScratch` builds exactly this from `ChaCha20FromScratch` and `Poly1305FromScratch`. It matches both the RFC vector and the JDK's `ChaCha20-Poly1305` (Java 11+).
 
@@ -1111,14 +884,7 @@ The nonce rule is the same as GCM's: 12-byte nonces must be unique, and `ChaCha2
 
 **XChaCha20-Poly1305 makes random nonces safe.** Its nonce has 24 bytes, big enough to pick at random for any realistic number of messages, so servers don't have to coordinate a counter. HChaCha20 turns the key and the first 16 nonce bytes into a subkey, and the ordinary AEAD runs under that subkey with the other 8:
 
-```mermaid
-flowchart LR
-    n["24-byte nonce"] -->|"bytes 0–15"| h["HChaCha20(key, ·)"] --> sk["subkey"]
-    n -->|"bytes 16–23"| n12["0x00000000 ‖ bytes 16–23"]
-    sk --> aead["ChaCha20-Poly1305"]
-    n12 --> aead
-    aead --> out(["nonce ‖ ciphertext ‖ tag"])
-```
+<img src="images/diagrams/readme-23-how-does-chacha20-poly1305-work-and-when-do-i.jpg" width="1000" alt="How does ChaCha20-Poly1305 work, and when do I want XChaCha20?">
 
 It is specified in draft-irtf-cfrg-xchacha and shipped by libsodium, but it isn't in the JDK (as of JDK 27). `XChaCha20Poly1305` combines the from-scratch HChaCha20 with the JDK's ChaCha20-Poly1305, and passes the draft's test vector.
 
@@ -1133,17 +899,7 @@ XTS (IEEE 1619, NIST SP 800-38E) uses the one thing that is there anyway, the se
 2. Block j gets its own mask `Tⱼ = T · αʲ`, which is one doubling in GF(2¹²⁸) per block.
 3. `Cⱼ = AES(K₁, Pⱼ ⊕ Tⱼ) ⊕ Tⱼ`.
 
-```mermaid
-flowchart LR
-    sec["sector number"] --> e2["AES(K₂)"] --> t0["T"]
-    p0["P₀"] --> m0(("⊕"))
-    t0 --> m0 --> e1["AES(K₁)"] --> m1(("⊕")) --> c0["C₀"]
-    t0 --> m1
-    t0 -->|"· α"| t1["T · α"]
-    p1["P₁"] --> n0(("⊕"))
-    t1 --> n0 --> f1["AES(K₁)"] --> n1(("⊕")) --> c1["C₁"]
-    t1 --> n1
-```
+<img src="images/diagrams/readme-24-how-does-aes-xts-encrypt-a-disk.jpg" width="698" alt="How does AES-XTS encrypt a disk?">
 
 The same data in another sector, or at another place in the sector, now encrypts differently. That removes ECB's penguin without an IV.
 
@@ -1168,17 +924,7 @@ SIV (Rogaway and Shrimpton, 2006; RFC 5297) needs no nonce, because it derives t
 2. `C = AES-CTR(K₂, plaintext)`, with the counter starting from `V`.
 3. Send `V ‖ C`. `V` is both the IV and the tag: decryption recomputes it and compares.
 
-```mermaid
-flowchart LR
-    ad["AD₁ … ADₙ<br/>(a nonce is optional)"] --> s2v["S2V on AES-CMAC(K₁)"]
-    p["plaintext"] --> s2v
-    s2v --> v["V: 16 bytes,<br/>the synthetic IV and the tag"]
-    v --> ctr["AES-CTR(K₂), counter from V<br/>with bits 63 and 31 cleared"]
-    p --> ctr
-    ctr --> c["ciphertext"]
-    v --> out(["V ‖ ciphertext"])
-    c --> out
-```
+<img src="images/diagrams/readme-25-what-is-aes-siv-and-when-is-deterministic.jpg" width="1000" alt="What is AES-SIV, and when is deterministic encryption what I want?">
 
 So the same key, associated data (AD) and plaintext always give the same output. That leaks which messages are equal, but sometimes it is exactly what you need:
 
@@ -1199,17 +945,7 @@ Key wrapping encrypts a key under another key, the **key-encryption key (KEK)**.
 
 **AES-KW** (RFC 3394, NIST SP 800-38F) works on 8-byte halves of AES blocks. It starts from the fixed value `A = A6A6A6A6A6A6A6A6` and makes six passes over the key, 6n AES calls for n 8-byte blocks. The output is 8 bytes longer than the input:
 
-```mermaid
-flowchart TD
-    start(["A = A6A6A6A6A6A6A6A6<br/>R₁ … Rₙ = the key in 8-byte blocks"]) --> passes{"pass j = 0 … 5"}
-    passes --> blocks{"block i = 1 … n"}
-    blocks --> b["B = AES(KEK, A ‖ Rᵢ)"]
-    b --> a["A = first 8 bytes of B ⊕ (n·j + i)"]
-    a --> r["Rᵢ = last 8 bytes of B"]
-    r -->|"next block"| blocks
-    blocks -->|"all n blocks done"| passes
-    passes -->|"six passes done"| out(["wrapped key = A ‖ R₁ … Rₙ"])
-```
+<img src="images/diagrams/readme-26-how-do-i-wrap-one-key-with-another-aes-kw.jpg" width="652" alt="How do I wrap one key with another (AES-KW)?">
 
 Unwrapping runs the steps backwards. If `A` doesn't come back as `A6A6…`, the wrapped key was changed or the KEK is wrong.
 
@@ -1228,19 +964,7 @@ XSalsa20 extends the nonce to 24 bytes, the way XChaCha20 later did. HSalsa20 tu
 
 The first 32 bytes of keystream become the one-time Poly1305 key, and the rest encrypts the message. Poly1305 then authenticates the ciphertext. There is no associated data:
 
-```mermaid
-flowchart LR
-    key["key (32 bytes)"] --> xs["XSalsa20(key, nonce)"]
-    nonce["random nonce (24 bytes)"] --> xs
-    xs -->|"keystream bytes 0–31"| pk["one-time Poly1305 key"]
-    xs -->|"keystream from byte 32"| x(("⊕"))
-    p["plaintext"] --> x --> c["ciphertext"]
-    c --> poly["Poly1305"]
-    pk --> poly --> t["tag (16 bytes)"]
-    nonce --> out(["nonce ‖ tag ‖ ciphertext"])
-    t --> out
-    c --> out
-```
+<img src="images/diagrams/readme-27-what-is-nacl-s-secretbox-xsalsa20-poly1305.jpg" width="756" alt="What is NaCl&#x27;s secretbox (XSalsa20-Poly1305)?">
 
 `XSalsa20Poly1305` uses Bouncy Castle's `XSalsa20Engine` and `Poly1305`. Its messages are libsodium's `crypto_secretbox_easy` layout with the nonce in front, and it matches NaCl's own test vector.
 
@@ -1253,14 +977,7 @@ Ascon is an AEAD for small devices. Dobraunig, Eichlseder, Mendel and Schläffer
 
 It is a sponge, like SHA-3 (strictly, a duplex), over a state of only 320 bits. The key, the nonce and the tag have 128 bits each. `p⁸` and `p¹²` are 8 and 12 rounds of its permutation:
 
-```mermaid
-flowchart LR
-    init["Initialization<br/>IV ‖ K ‖ N, p¹², then ⊕ K"] --> ad["Associated data<br/>absorb 16-byte blocks, p⁸ after each"]
-    ad --> sep["flip one domain-separation bit"]
-    sep --> pt["Plaintext<br/>C = P ⊕ state, p⁸ between blocks"]
-    pt --> fin["Finalization<br/>⊕ K, p¹², ⊕ K"]
-    fin --> tag(["128-bit tag"])
-```
+<img src="images/diagrams/readme-28-what-is-ascon-nist-s-lightweight-aead.jpg" width="1000" alt="What is Ascon, NIST&#x27;s lightweight AEAD?">
 
 The key goes in at the start and again at the end, so recovering one internal state doesn't directly give away the key.
 
@@ -1355,12 +1072,7 @@ Every algorithm above, except the plain hashes, is only as safe as its key. This
 
 **Use one key per purpose.** Don't use the encryption key as the MAC key too. Derive separate keys from one master secret, with `Hkdf.derive` ([§5.8](#hkdf)) or `Blake3.deriveKey`:
 
-```mermaid
-flowchart LR
-    master[("master secret<br/>from a KMS or secret manager")] --> h1["HKDF, info = 'orders/encryption'"] --> k1(["AES-256 key"])
-    master --> h2["HKDF, info = 'orders/mac'"] --> k2(["HMAC key"])
-    master --> h3["HKDF, info = 'audit/encryption'"] --> k3(["another AES-256 key"])
-```
+<img src="images/diagrams/readme-29-where-should-a-key-come-from.jpg" width="878" alt="Where should a key come from?">
 
 <a id="key-storage"></a>
 ### <span style="color:hsl(80,80%,50%)">8.2 How do I store a secret key in Java?</span>
@@ -1376,38 +1088,11 @@ PKCS12 has been the default keystore type since Java 9. JCEKS is legacy and prot
 
 In production, prefer a key management service (KMS) or a hardware security module (HSM), with **envelope encryption**. A data key encrypts the data. A key-encryption key (KEK), which never leaves the KMS, encrypts the data key. You store the wrapped data key next to the ciphertext:
 
-```mermaid
-flowchart LR
-    subgraph kms["KMS or HSM"]
-        kek[("KEK, which never leaves")]
-        wrap["wrap the data key"]
-        kek --> wrap
-    end
-    subgraph app["Application"]
-        gen["new data key<br/>AesKeys.generate(256)"]
-        enc["AES-256-GCM"]
-    end
-    rec["plaintext record"] --> enc
-    gen -->|"data key"| enc
-    gen -->|"data key"| wrap
-    enc -->|"nonce ‖ ciphertext ‖ tag"| db[("database row")]
-    wrap -->|"wrapped data key"| db
-```
+<img src="images/diagrams/readme-30-how-do-i-store-a-secret-key-in-java.jpg" width="589" alt="How do I store a secret key in Java?">
 
 To read a record back, the application asks the KMS to unwrap the data key:
 
-```mermaid
-sequenceDiagram
-    participant App as Application
-    participant DB as Database
-    participant KMS as KMS or HSM
-    App->>DB: read the row
-    DB-->>App: wrapped data key, and nonce ‖ ciphertext ‖ tag
-    App->>KMS: unwrap(wrapped data key)
-    KMS->>KMS: check the caller, log the request, unwrap with the KEK
-    KMS-->>App: data key
-    App->>App: decrypt with AES-256-GCM, then wipe the data key
-```
+<img src="images/diagrams/readme-31-how-do-i-store-a-secret-key-in-java.jpg" width="1000" alt="How do I store a secret key in Java?">
 
 Rotating the KEK then only re-wraps the small data keys. The data itself isn't touched.
 
@@ -1446,19 +1131,7 @@ None of it is secret: without the key named by `kid`, nothing here opens.
 
 Every message gets its own random data key, the **content encryption key (CEK)**. The message is encrypted with AES-256-GCM under the CEK (`enc: A256GCM`), and the CEK is wrapped with AES Key Wrap under the long-lived key that `kid` names (`alg: A256KW`, both from [RFC 7518](https://www.rfc-editor.org/rfc/rfc7518)). It is envelope encryption again, packed into one string:
 
-```mermaid
-flowchart LR
-    hdr["header JSON<br/>alg · enc · kid · typ"] -->|"base64url"| p1["① protected header"]
-    cek(["fresh 256-bit CEK<br/>one message only"]) --> kw["AES Key Wrap"]
-    kek[("long-lived key<br/>named by kid")] --> kw
-    kw --> p2["② encrypted key"]
-    cek --> gcm["AES-256-GCM"]
-    msg["plaintext"] --> gcm
-    p1 -->|"text of ① as<br/>associated data"| gcm
-    gcm --> p3["③ IV"]
-    gcm --> p4["④ ciphertext"]
-    gcm --> p5["⑤ tag"]
-```
+<img src="images/diagrams/readme-32-how-can-a-ciphertext-carry-everything-needed-to.jpg" width="1000" alt="How can a ciphertext carry everything needed to decrypt it?">
 
 | # | Part | What it holds | Made by | Size |
 |---|---|---|---|---|
@@ -1492,20 +1165,7 @@ byte[] opened = new AesGcm(new SecretKeySpec(dataKey, "AES"))
 
 The checks before opening matter, because the token comes from outside. This is the order in which the service works:
 
-```mermaid
-sequenceDiagram
-    participant C as Caller
-    participant S as Crypto service
-    participant K as Key store
-    C->>S: decrypt(token)
-    S->>S: check the shape: size, five parts, exact header
-    S->>K: the key named by kid
-    K-->>S: the key, rotated or not
-    S->>S: check the caller owns it, and that its usage,<br/>status and algorithm allow this
-    S->>S: unwrap ② to get the CEK
-    S->>S: open ④ with ③ and ⑤, and ① as associated data
-    S-->>C: plaintext
-```
+<img src="images/diagrams/readme-33-how-can-a-ciphertext-carry-everything-needed-to.jpg" width="763" alt="How can a ciphertext carry everything needed to decrypt it?">
 
 These rules make the pattern safe:
 
@@ -1536,13 +1196,7 @@ They follow the same idea: each stores a key reference in or next to the ciphert
 
 The layouts side by side:
 
-```mermaid
-flowchart LR
-    vn(["HashiCorp Vault Transit"]) --- v1["vault:"] --- v2["v3:"] --- v3["base64 of IV and ciphertext"]
-    tn(["Google Tink"]) --- t1["0x01"] --- t2["key ID, 4 bytes"] --- t3["IV"] --- t4["ciphertext"] --- t5["tag"]
-    an(["AWS Encryption SDK"]) --- a1["header: algorithm, message ID,<br/>encryption context, encrypted data keys"] --- a2["header tag"] --- a3["frames: sequence number,<br/>IV, ciphertext, tag"] --- a4["signature, signing suites only"]
-    jn(["JWE compact"]) --- j1["① header"] --- j2["② encrypted key"] --- j3["③ IV"] --- j4["④ ciphertext"] --- j5["⑤ tag"]
-```
+<img src="images/diagrams/readme-34-how-do-vault-google-cloud-kms-tink-and-aws-kms.jpg" width="1000" alt="How do Vault, Google Cloud KMS, Tink and AWS KMS do it?">
 
 A few differences matter in practice:
 
@@ -1575,37 +1229,13 @@ This is a teaching version, with limits. The master key is in a Vault on the sam
 <a id="caas-architecture"></a>
 ### <span style="color:hsl(80,80%,50%)">9.2 How is it put together?</span>
 
-```mermaid
-flowchart LR
-    svc(["Your services"]) -- "crypto API<br/>application API key" --> server
-    op(["Operator"]) --> console(["caas-console<br/>localhost:8081"])
-    console -- "admin API<br/>admin API key" --> server(["caas-server<br/>localhost:8080, Swagger UI"])
-    server --> pg[("PostgreSQL<br/>applications and wrapped keys")]
-    server -- "AppRole login" --> vault(["HashiCorp Vault<br/>localhost:8200, web UI<br/>master key, admin API key"])
-    server --> core(["crypto-core<br/>AesGcm, AesKeyWrap, Hmac, hashes"])
-```
+<img src="images/diagrams/readme-35-how-is-it-put-together.jpg" width="851" alt="How is it put together?">
 
 A key's material is made in caas-server and sent to Vault, which encrypts it with the master key `caas-master` and returns `vault:v1:…`. PostgreSQL stores only that text, and the master key never leaves Vault. So a stolen database is useless without Vault.
 
 So before the server can use a key, it has to ask Vault to unwrap it. One encrypt call:
 
-```mermaid
-sequenceDiagram
-    participant A as Your service
-    participant S as caas-server
-    participant DB as PostgreSQL
-    participant V as Vault Transit
-    A->>S: encrypt(keyAlias, plaintext), with X-API-Key
-    S->>DB: which application has this API key's hash?
-    DB-->>S: the application
-    S->>DB: the key with this alias
-    DB-->>S: owner, status and wrapped material
-    S->>S: is it the caller's key, and may it encrypt?
-    S->>V: decrypt vault:v1:…
-    V-->>S: key material
-    S->>S: build the token, then overwrite the material
-    S-->>A: ciphertext, a JWE
-```
+<img src="images/diagrams/readme-36-how-is-it-put-together.jpg" width="1000" alt="How is it put together?">
 
 The server overwrites its copy of the material after each operation. That shortens the time a key sits in memory, but Java can't promise that no other copy is left on the heap.
 
@@ -1675,21 +1305,7 @@ All of these are standard formats. Given the key, [Nimbus JOSE+JWT](https://conn
 
 Rotating a key makes a new one, with a new alias, for the same application, profile and environment. The new key becomes Active. The old key goes into Grace: it still decrypts and verifies, but makes nothing new. A token names its key in `kid`, so old tokens keep working without any change.
 
-```mermaid
-sequenceDiagram
-    actor O as Operator
-    participant C as caas-server
-    participant A as Your service
-    O->>C: rotate key A
-    C-->>O: new key B is Active, A is in Grace
-    A->>C: encrypt with A
-    C-->>A: 409 KEY_ROTATED, use B
-    A->>C: decrypt an old token (kid = A)
-    C-->>A: plaintext
-    A->>C: reencrypt the old token
-    C-->>A: a new token (kid = B)
-    Note over C: A expires, and tokens still under A are lost
-```
+<img src="images/diagrams/readme-37-how-do-rotation-and-grace-work.jpg" width="922" alt="How do rotation and grace work?">
 
 The error itself tells the caller which key to use. This answer came from a run of the stack:
 
@@ -1879,99 +1495,11 @@ learning-crypto/
 
 Most algorithms implement one of four small interfaces. That lets you swap one for another, and lets the contract tests run the same checks over all of them. First the hashes, MACs and password hashers, with a few implementations of each:
 
-```mermaid
-classDiagram
-    direction LR
-    class HashFunction {
-        <<interface>>
-        +algorithm() String
-        +digestLength() int
-        +hash(byte[] message) byte[]
-        +hex(byte[] message) String
-    }
-    class MacFunction {
-        <<interface>>
-        +algorithm() String
-        +tag(byte[] message) byte[]
-        +verify(byte[] message, byte[] tag) boolean
-    }
-    class PasswordHasher {
-        <<interface>>
-        +hash(char[] password) String
-        +verify(char[] password, String encoded) boolean
-        +needsRehash(String encoded) boolean
-    }
-    class Sha2 {
-        <<enumeration>>
-    }
-    HashFunction <|.. Sha2
-    HashFunction <|.. KeccakSponge
-    HashFunction <|.. Blake3
-    HashFunction <|.. Ripemd160
-    MacFunction <|.. Hmac
-    MacFunction <|.. HmacFromScratch
-    MacFunction <|.. AesCmac
-    MacFunction <|.. Kmac
-    MacFunction <|.. SipHash
-    MacFunction <|.. Blake3Mac
-    HmacFromScratch --> HashFunction : wraps any
-    Blake3Mac ..> Blake3 : keyed mode
-    PasswordHasher <|.. Argon2id
-    PasswordHasher <|.. Scrypt
-    PasswordHasher <|.. Bcrypt
-    PasswordHasher <|.. Pbkdf2
-    Argon2id ..> PhcString
-    Scrypt ..> PhcString
-    Pbkdf2 ..> PhcString
-```
+<img src="images/diagrams/readme-38-how-do-the-contracts-fit-together.jpg" width="1000" alt="How do the contracts fit together?">
 
 Then the ciphers. An `AeadCipher` is a `SymmetricCipher` that also takes associated data. Several classes are built on `AesBlock`, one raw AES block from the JDK:
 
-```mermaid
-classDiagram
-    direction LR
-    class SymmetricCipher {
-        <<interface>>
-        +algorithm() String
-        +encrypt(byte[] plaintext) byte[]
-        +decrypt(byte[] message) byte[]
-    }
-    class AeadCipher {
-        <<interface>>
-        +encrypt(byte[] plaintext, byte[] associatedData) byte[]
-        +decrypt(byte[] message, byte[] associatedData) byte[]
-    }
-    class BlockCipherGcm {
-        <<abstract>>
-        #newEngine() BlockCipher
-    }
-    class AesBlock {
-        +encrypt(byte[] block) byte[]
-        +decrypt(byte[] block) byte[]
-    }
-    class AesXts {
-        +encryptSector(long sector, byte[] plaintext) byte[]
-        +decryptSector(long sector, byte[] ciphertext) byte[]
-    }
-    SymmetricCipher <|-- AeadCipher
-    SymmetricCipher <|.. AesCbc
-    SymmetricCipher <|.. AesCtr
-    SymmetricCipher <|.. XSalsa20Poly1305
-    SymmetricCipher <|.. Rc4
-    AeadCipher <|.. AesGcm
-    AeadCipher <|.. AesCcm
-    AeadCipher <|.. AesSiv
-    AeadCipher <|.. ChaCha20Poly1305
-    AeadCipher <|.. AsconAead128
-    AeadCipher <|.. BlockCipherGcm
-    BlockCipherGcm <|-- Camellia
-    BlockCipherGcm <|-- Sm4
-    BlockCipherGcm <|-- Twofish
-    AesSiv ..> AesCmac : S2V
-    AesCmac ..> AesBlock
-    AesXts ..> AesBlock
-    AesKeyWrapFromScratch ..> AesBlock
-```
+<img src="images/diagrams/readme-39-how-do-the-contracts-fit-together.jpg" width="1000" alt="How do the contracts fit together?">
 
 `AesXts` and the key-wrap classes stand apart on purpose. A disk sector needs its sector number, and key wrap takes a KEK on every call, so neither fits `encrypt(plaintext)`.
 

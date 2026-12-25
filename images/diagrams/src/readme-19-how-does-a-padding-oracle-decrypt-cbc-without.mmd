@@ -1,0 +1,11 @@
+sequenceDiagram
+    actor A as Attacker
+    participant S as Server
+    loop each byte of C₂, last byte first
+        loop guess g = 0 to 255, until the padding is valid
+            A->>S: forged C₁ with byte g, then C₂
+            S-->>A: "bad padding", or "bad data" if the padding was valid
+        end
+        A->>A: plaintext byte = g ⊕ padding value ⊕ real C₁ byte
+    end
+    Note over A,S: about 128 queries per byte, and the key never leaves the server

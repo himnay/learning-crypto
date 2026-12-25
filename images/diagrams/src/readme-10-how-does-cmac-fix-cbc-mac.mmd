@@ -1,0 +1,9 @@
+sequenceDiagram
+    actor A as Attacker
+    participant S as Server using raw CBC-MAC
+    A->>S: please tag m1 and m2
+    S-->>A: t1 = AES(K, m1), t2 = AES(K, m2)
+    A->>A: forged = m1 ‖ (m2 ⊕ t1)
+    A->>S: forged, with tag t2
+    S->>S: AES(K, t1 ⊕ m2 ⊕ t1) = AES(K, m2) = t2
+    S-->>A: ✅ accepted, though nobody ever tagged it

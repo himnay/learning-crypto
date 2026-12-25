@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant A as Your service
+    participant S as caas-server
+    participant DB as PostgreSQL
+    participant V as Vault Transit
+    A->>S: encrypt(keyAlias, plaintext), with X-API-Key
+    S->>DB: which application has this API key's hash?
+    DB-->>S: the application
+    S->>DB: the key with this alias
+    DB-->>S: owner, status and wrapped material
+    S->>S: is it the caller's key, and may it encrypt?
+    S->>V: decrypt vault:v1:…
+    V-->>S: key material
+    S->>S: build the token, then overwrite the material
+    S-->>A: ciphertext, a JWE

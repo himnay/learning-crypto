@@ -1,0 +1,7 @@
+flowchart TD
+    pk["public key<br/>33 bytes, compressed"] --> sha["SHA-256"] --> rmd["RIPEMD-160"] --> h160["HASH160<br/>20 bytes"]
+    h160 --> ver["0x00 ‖ HASH160"]
+    ver --> chk["SHA-256(SHA-256(·)),<br/>first 4 bytes"]
+    ver --> cat["0x00 ‖ HASH160 ‖ checksum<br/>25 bytes"]
+    chk --> cat
+    cat --> b58["Base58<br/>(no 0, O, I or l)"] --> addr(["1PMycacnJaSqwwJqjawXBErnLsZ7RkXUAs"])

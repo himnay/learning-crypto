@@ -1,0 +1,14 @@
+flowchart TD
+    p(["plaintext block"]) --> k0["AddRoundKey(k0)"]
+    subgraph rounds19["rounds 1–9"]
+        sb["SubBytes"] --> sr["ShiftRows"] --> mc["MixColumns"] --> ak["AddRoundKey(kᵢ)"]
+    end
+    subgraph round10["round 10"]
+        sb2["SubBytes"] --> sr2["ShiftRows"] --> ak2["AddRoundKey(k10)"]
+    end
+    k0 --> sb
+    ak -->|"next round"| sb
+    ak -->|"after round 9"| sb2
+    ak2 --> c(["ciphertext block"])
+    key(["key"]) --> ke["key expansion:<br/>11 round keys"]
+    ke -.-> k0 & ak & ak2

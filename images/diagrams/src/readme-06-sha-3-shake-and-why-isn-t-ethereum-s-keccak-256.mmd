@@ -1,0 +1,7 @@
+flowchart LR
+    a(["5×5 lanes of 64 bits"]) --> theta["θ: XOR each bit with the<br/>parities of two nearby columns"]
+    theta --> rho["ρ: rotate each lane<br/>by a fixed amount"]
+    rho --> pi["π: move the lanes<br/>to new positions"]
+    pi --> chi["χ: a ⊕= ¬b ∧ c along each row<br/>(the only non-linear step)"]
+    chi --> iota["ι: XOR a round constant<br/>into one lane"]
+    iota -->|"24 rounds"| a

@@ -1,0 +1,5 @@
+flowchart LR
+    vn(["HashiCorp Vault Transit"]) --- v1["vault:"] --- v2["v3:"] --- v3["base64 of IV and ciphertext"]
+    tn(["Google Tink"]) --- t1["0x01"] --- t2["key ID, 4 bytes"] --- t3["IV"] --- t4["ciphertext"] --- t5["tag"]
+    an(["AWS Encryption SDK"]) --- a1["header: algorithm, message ID,<br/>encryption context, encrypted data keys"] --- a2["header tag"] --- a3["frames: sequence number,<br/>IV, ciphertext, tag"] --- a4["signature, signing suites only"]
+    jn(["JWE compact"]) --- j1["① header"] --- j2["② encrypted key"] --- j3["③ IV"] --- j4["④ ciphertext"] --- j5["⑤ tag"]

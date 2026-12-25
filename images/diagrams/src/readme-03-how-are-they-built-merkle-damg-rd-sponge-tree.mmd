@@ -1,0 +1,8 @@
+flowchart TD
+    s0(["state = 0<br/>r + c = 1600 bits"]) --> x1(("⊕"))
+    p1["input block 1 (r bits)"] --> x1
+    x1 --> k1["Keccak-f"] --> x2(("⊕"))
+    p2["last block + padding"] --> x2
+    x2 --> k2["Keccak-f"]
+    k2 -->|"squeeze"| z1["output: first r bits"]
+    k2 --> k3["Keccak-f"] -->|"squeeze"| z2["next r bits …"]

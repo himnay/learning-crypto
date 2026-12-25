@@ -1,0 +1,43 @@
+classDiagram
+    direction TB
+    class SymmetricCipher {
+        <<interface>>
+        +algorithm() String
+        +encrypt(byte[] plaintext) byte[]
+        +decrypt(byte[] message) byte[]
+    }
+    class AeadCipher {
+        <<interface>>
+        +encrypt(byte[] plaintext, byte[] associatedData) byte[]
+        +decrypt(byte[] message, byte[] associatedData) byte[]
+    }
+    class BlockCipherGcm {
+        <<abstract>>
+        #newEngine() BlockCipher
+    }
+    class AesBlock {
+        +encrypt(byte[] block) byte[]
+        +decrypt(byte[] block) byte[]
+    }
+    class AesXts {
+        +encryptSector(long sector, byte[] plaintext) byte[]
+        +decryptSector(long sector, byte[] ciphertext) byte[]
+    }
+    SymmetricCipher <|-- AeadCipher
+    SymmetricCipher <|.. AesCbc
+    SymmetricCipher <|.. AesCtr
+    SymmetricCipher <|.. XSalsa20Poly1305
+    SymmetricCipher <|.. Rc4
+    AeadCipher <|.. AesGcm
+    AeadCipher <|.. AesCcm
+    AeadCipher <|.. AesSiv
+    AeadCipher <|.. ChaCha20Poly1305
+    AeadCipher <|.. AsconAead128
+    AeadCipher <|.. BlockCipherGcm
+    BlockCipherGcm <|-- Camellia
+    BlockCipherGcm <|-- Sm4
+    BlockCipherGcm <|-- Twofish
+    AesSiv ..> AesCmac : S2V
+    AesCmac ..> AesBlock
+    AesXts ..> AesBlock
+    AesKeyWrapFromScratch ..> AesBlock

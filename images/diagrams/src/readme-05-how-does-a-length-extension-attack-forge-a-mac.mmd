@@ -1,0 +1,11 @@
+sequenceDiagram
+    actor A as Attacker
+    participant S as Server
+    Note over S: signs with SHA-256(secret ‖ message)
+    S-->>A: "user=alice&role=user" and its tag
+    loop each guess of the secret's length, 1 to 64
+        A->>A: work out the glue, and resume SHA-256 to get tag'
+        A->>S: message ‖ glue ‖ "&role=admin", with tag'
+        S-->>A: rejected, until the guess is right
+    end
+    S-->>A: ✅ accepted as admin

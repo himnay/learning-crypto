@@ -1,0 +1,9 @@
+stateDiagram-v2
+    [*] --> Current : register, store hash(password)
+    Current --> Current : login, verify succeeds
+    Current --> Stale : policy raised (more memory or iterations)
+    Stale --> Current : next login, verify succeeds, needsRehash is true, store a new hash
+    [*] --> Legacy : imported unsalted MD5 or SHA-1
+    Legacy --> Wrapped : batch job, store argon2id(old hash)
+    Wrapped --> Current : next login, store argon2id(password)
+    Current --> [*] : account deleted

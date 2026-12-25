@@ -1,0 +1,9 @@
+flowchart LR
+    ad["AD₁ … ADₙ<br/>(a nonce is optional)"] --> s2v["S2V on AES-CMAC(K₁)"]
+    p["plaintext"] --> s2v
+    s2v --> v["V: 16 bytes,<br/>the synthetic IV and the tag"]
+    v --> ctr["AES-CTR(K₂), counter from V<br/>with bits 63 and 31 cleared"]
+    p --> ctr
+    ctr --> c["ciphertext"]
+    v --> out(["V ‖ ciphertext"])
+    c --> out

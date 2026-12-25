@@ -1,0 +1,43 @@
+classDiagram
+    direction LR
+    class HashFunction {
+        <<interface>>
+        +algorithm() String
+        +digestLength() int
+        +hash(byte[] message) byte[]
+        +hex(byte[] message) String
+    }
+    class MacFunction {
+        <<interface>>
+        +algorithm() String
+        +tag(byte[] message) byte[]
+        +verify(byte[] message, byte[] tag) boolean
+    }
+    class PasswordHasher {
+        <<interface>>
+        +hash(char[] password) String
+        +verify(char[] password, String encoded) boolean
+        +needsRehash(String encoded) boolean
+    }
+    class Sha2 {
+        <<enumeration>>
+    }
+    HashFunction <|.. Sha2
+    HashFunction <|.. KeccakSponge
+    HashFunction <|.. Blake3
+    HashFunction <|.. Ripemd160
+    MacFunction <|.. Hmac
+    MacFunction <|.. HmacFromScratch
+    MacFunction <|.. AesCmac
+    MacFunction <|.. Kmac
+    MacFunction <|.. SipHash
+    MacFunction <|.. Blake3Mac
+    HmacFromScratch --> HashFunction : wraps any
+    Blake3Mac ..> Blake3 : keyed mode
+    PasswordHasher <|.. Argon2id
+    PasswordHasher <|.. Scrypt
+    PasswordHasher <|.. Bcrypt
+    PasswordHasher <|.. Pbkdf2
+    Argon2id ..> PhcString
+    Scrypt ..> PhcString
+    Pbkdf2 ..> PhcString

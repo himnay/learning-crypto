@@ -1,0 +1,6 @@
+flowchart LR
+    init["Initialization<br/>IV ‖ K ‖ N, p¹², then ⊕ K"] --> ad["Associated data<br/>absorb 16-byte blocks, p⁸ after each"]
+    ad --> sep["flip one domain-separation bit"]
+    sep --> pt["Plaintext<br/>C = P ⊕ state, p⁸ between blocks"]
+    pt --> fin["Finalization<br/>⊕ K, p¹², ⊕ K"]
+    fin --> tag(["128-bit tag"])

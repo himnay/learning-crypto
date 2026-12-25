@@ -1,0 +1,13 @@
+sequenceDiagram
+    actor O as Operator
+    participant C as caas-server
+    participant A as Your service
+    O->>C: rotate key A
+    C-->>O: new key B is Active, A is in Grace
+    A->>C: encrypt with A
+    C-->>A: 409 KEY_ROTATED, use B
+    A->>C: decrypt an old token (kid = A)
+    C-->>A: plaintext
+    A->>C: reencrypt the old token
+    C-->>A: a new token (kid = B)
+    Note over C: A expires, and tokens still under A are lost

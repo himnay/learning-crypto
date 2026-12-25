@@ -1,0 +1,19 @@
+flowchart TD
+    q{"What do you need?"}
+    q -->|"a fingerprint or checksum"| att{"Can an attacker<br/>change the data?"}
+    att -->|"no, only accidents"| crc["CRC-32C"]
+    att -->|"yes"| sha["SHA-256, or BLAKE3"]
+    q -->|"proof of who sent it"| kind{"What do both sides have?"}
+    kind -->|"a hash library"| hmac["HMAC-SHA256"]
+    kind -->|"only AES"| cmac["AES-CMAC"]
+    q -->|"to store a password"| argon["Argon2id<br/>(PBKDF2 under FIPS)"]
+    q -->|"more keys from one secret"| hkdf["HKDF"]
+    q -->|"hash-table keys users choose"| sip["SipHash"]
+    q -->|"to encrypt"| what{"What are you encrypting?"}
+    what -->|"messages or records"| nonce{"Can you keep<br/>nonces unique?"}
+    nonce -->|"yes, AES in hardware"| gcm["AES-256-GCM"]
+    nonce -->|"yes, no AES hardware"| chacha["ChaCha20-Poly1305"]
+    nonce -->|"no"| xchacha["XChaCha20-Poly1305<br/>or AES-GCM-SIV"]
+    what -->|"a disk sector"| xts["AES-XTS"]
+    what -->|"another key"| kw["AES-KW or AES-KWP"]
+    what -->|"data on a tiny device"| ascon["Ascon-AEAD128"]

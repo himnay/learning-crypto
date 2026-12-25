@@ -1,0 +1,9 @@
+sequenceDiagram
+    actor M as Attacker in the middle
+    participant R as Receiver
+    Note over M: intercepts "pay alice 100 EUR"<br/>with CRC-32 b84b6df3
+    M->>M: edit it to "pay alice 900 EUR"
+    M->>M: CrcForgery appends 59997064
+    M->>R: "pay alice 900 EUR" ‖ 59997064, CRC field still b84b6df3
+    R->>R: recomputed CRC-32 is b84b6df3 ✅
+    Note over M,R: An HMAC tag over the same bytes would fail: fixing it needs the key
