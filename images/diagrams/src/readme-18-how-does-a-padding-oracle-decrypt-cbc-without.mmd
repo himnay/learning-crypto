@@ -1,4 +1,4 @@
 flowchart LR
-    c1["C₁: the attacker's forged block"] --> x2(("⊕"))
-    c2["C₂"] --> d2["AES⁻¹(K)"] --> x2
-    x2 --> p2["P₂ = AES⁻¹(K, C₂) ⊕ C₁<br/>the server checks its padding"]
+    c1["C₁: the attacker's forged block"] -->|"2"| x2(("⊕"))
+    c2["C₂"] -->|"1"| d2["AES⁻¹(K)"] -->|"2"| x2
+    x2 -->|"3"| p2["P₂ = AES⁻¹(K, C₂) ⊕ C₁<br/>the server checks its padding"]

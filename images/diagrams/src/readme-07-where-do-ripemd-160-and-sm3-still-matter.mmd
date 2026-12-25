@@ -1,7 +1,7 @@
 flowchart TD
-    pk["public key<br/>33 bytes, compressed"] --> sha["SHA-256"] --> rmd["RIPEMD-160"] --> h160["HASH160<br/>20 bytes"]
-    h160 --> ver["0x00 ‖ HASH160"]
-    ver --> chk["SHA-256(SHA-256(·)),<br/>first 4 bytes"]
-    ver --> cat["0x00 ‖ HASH160 ‖ checksum<br/>25 bytes"]
-    chk --> cat
-    cat --> b58["Base58<br/>(no 0, O, I or l)"] --> addr(["1PMycacnJaSqwwJqjawXBErnLsZ7RkXUAs"])
+    pk["public key<br/>33 bytes, compressed"] -->|"1"| sha["SHA-256"] -->|"2"| rmd["RIPEMD-160"] -->|"3"| h160["HASH160<br/>20 bytes"]
+    h160 -->|"4"| ver["0x00 ‖ HASH160"]
+    ver -->|"5"| chk["SHA-256(SHA-256(·)),<br/>first 4 bytes"]
+    ver -->|"5"| cat["0x00 ‖ HASH160 ‖ checksum<br/>25 bytes"]
+    chk -->|"6"| cat
+    cat -->|"7"| b58["Base58<br/>(no 0, O, I or l)"] -->|"8"| addr(["1PMycacnJaSqwwJqjawXBErnLsZ7RkXUAs"])

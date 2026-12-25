@@ -249,7 +249,7 @@ Messages can be any length, but the function at the core of a hash takes a fixed
 
 **Merkle–Damgård** (MD5, SHA-1, SHA-2, RIPEMD-160, SM3) pads the message to whole 64- or 128-byte blocks and feeds them one after another through a compression function. Each step mixes one block into the state left by the step before:
 
-<img src="images/diagrams/readme-02-how-are-they-built-merkle-damg-rd-sponge-tree.jpg" width="700" alt="How are they built: Merkle–Damgård, sponge, tree?">
+<img src="images/diagrams/readme-02-how-are-they-built-merkle-damg-rd-sponge-tree.jpg" width="742" alt="How are they built: Merkle–Damgård, sponge, tree?">
 
 The digest is the last state. In MD5, SHA-1, SHA-256 and SHA-512 that is the *whole* internal state, so anyone who has `H(x)` can carry on hashing from it. That is the length extension attack ([§4.4](#length-extension)).
 
@@ -345,7 +345,7 @@ The last byte of the final block also gets `0x80`, the closing 1 of the `pad10*1
 
 `KeccakSponge` writes the whole sponge out by hand, and one class covers every row of the table. The state is a 5×5 grid of 64-bit lanes, and each of the 24 rounds has five steps:
 
-<img src="images/diagrams/readme-06-sha-3-shake-and-why-isn-t-ethereum-s-keccak-256.jpg" width="1000" alt="SHA-3, SHAKE, and why isn&#x27;t Ethereum&#x27;s Keccak-256 SHA3-256?">
+<img src="images/diagrams/readme-06-sha-3-shake-and-why-isn-t-ethereum-s-keccak-256.jpg" width="404" alt="SHA-3, SHAKE, and why isn&#x27;t Ethereum&#x27;s Keccak-256 SHA3-256?">
 
 `KeccakTest` checks it against the JDK's SHA-3 for every input length from 0 to 300 bytes, against Bouncy Castle's Keccak, and against NIST's two-block example (200 bytes of `0xA3`). It also squeezes SHAKE output past one rate block.
 
@@ -462,7 +462,7 @@ K'   = H(K) if K is longer than the hash block, otherwise K; then zero-padded to
 HMAC = H( (K' ⊕ opad) ‖ H( (K' ⊕ ipad) ‖ message ) )        ipad = 0x36 repeated, opad = 0x5c repeated
 ```
 
-<img src="images/diagrams/readme-09-how-does-hmac-work.jpg" width="1000" alt="How does HMAC work?">
+<img src="images/diagrams/readme-09-how-does-hmac-work.jpg" width="451" alt="How does HMAC work?">
 
 The outer hash hides the inner state, and that is what defeats length extension.
 
@@ -514,7 +514,7 @@ With different lengths it can be forged. Take two one-block messages `m₁` and 
 
 **CMAC** (NIST SP 800-38B, RFC 4493) masks the last block with a subkey derived from the key. A tag is then no longer a value from the middle of the chain, and the trick stops working:
 
-<img src="images/diagrams/readme-11-how-does-cmac-fix-cbc-mac.jpg" width="875" alt="How does CMAC fix CBC-MAC?">
+<img src="images/diagrams/readme-11-how-does-cmac-fix-cbc-mac.jpg" width="911" alt="How does CMAC fix CBC-MAC?">
 
 `dbl` doubles a number in GF(2¹²⁸): shift left one bit and, if a 1 fell off the top, XOR `0x87` into the last byte.
 
@@ -534,7 +534,7 @@ The price is a nonce. Every tag needs a fresh one, exactly as in GCM: a repeated
 - a **customization string** `S`, so one key can serve separate purposes, say `"login"` and `"export"`, without their tags ever matching;
 - the **output length** `L`, so a 16-byte tag is not a prefix of a 32-byte one.
 
-<img src="images/diagrams/readme-12-when-would-i-pick-gmac-or-kmac.jpg" width="803" alt="When would I pick GMAC or KMAC?">
+<img src="images/diagrams/readme-12-when-would-i-pick-gmac-or-kmac.jpg" width="921" alt="When would I pick GMAC or KMAC?">
 
 `Kmac` uses Bouncy Castle and matches all six NIST sample values. It refuses keys shorter than the security level: 16 bytes for KMAC128, 32 for KMAC256. `KmacTest` shows both separation properties.
 
@@ -563,7 +563,7 @@ You often have one secret and need several keys: one to encrypt, one to authenti
 1. **Extract** concentrates the randomness of the input keying material (IKM), such as a Diffie–Hellman output, into one good key: `PRK = HMAC(salt, IKM)`. An empty salt means a string of zero bytes as long as the hash.
 2. **Expand** stretches the PRK to as many bytes as you need, with an `info` string that names the purpose: `T(i) = HMAC(PRK, T(i−1) ‖ info ‖ i)`. The limit is 255 blocks, which is 8,160 bytes with SHA-256.
 
-<img src="images/diagrams/readme-14-how-does-hkdf-turn-one-secret-into-many-keys.jpg" width="1000" alt="How does HKDF turn one secret into many keys?">
+<img src="images/diagrams/readme-14-how-does-hkdf-turn-one-secret-into-many-keys.jpg" width="559" alt="How does HKDF turn one secret into many keys?">
 
 A different `info` gives an unrelated key, as `HkdfTest` shows.
 
@@ -731,7 +731,7 @@ The sections below start inside AES, go through the modes from the worst (ECB) t
 
 AES-128 treats the 16-byte block as a 4×4 grid of bytes, the state, and scrambles it in 10 rounds (12 for AES-192, 14 for AES-256). Before the first round it XORs in round key `k0`, which is called key whitening. The last round skips MixColumns:
 
-<img src="images/diagrams/readme-17-how-does-aes-work-inside.jpg" width="507" alt="How does AES work inside?">
+<img src="images/diagrams/readme-17-how-does-aes-work-inside.jpg" width="452" alt="How does AES work inside?">
 
 | Step | What it does | Why |
 |---|---|---|
@@ -800,7 +800,7 @@ The last block must be full, so CBC pads. **PKCS#7** appends N bytes of value N,
 
 After decrypting, the server checks the padding. If a caller can tell "bad padding" from "bad data", by an error code, a message or the timing, the server has become a **padding oracle**, and that one yes/no answer is enough to decrypt everything. The attacker controls `Cᵢ₋₁`, and decryption XORs it straight into the plaintext whose padding is checked:
 
-<img src="images/diagrams/readme-18-how-does-a-padding-oracle-decrypt-cbc-without.jpg" width="907" alt="How does a padding oracle decrypt CBC without the key?">
+<img src="images/diagrams/readme-18-how-does-a-padding-oracle-decrypt-cbc-without.jpg" width="1000" alt="How does a padding oracle decrypt CBC without the key?">
 
 The attack (Vaudenay, 2002) finds each block's bytes from last to first:
 
@@ -823,7 +823,7 @@ The fix for both is an AEAD. If you must keep CBC, use encrypt-then-MAC: an HMAC
 
 These modes turn AES into a keystream generator: `C = P ⊕ keystream`. That needs no padding, so the ciphertext is as long as the plaintext. CTR is the simplest. It encrypts a nonce and a running counter, and XORs the result with the data:
 
-<img src="images/diagrams/readme-20-what-goes-wrong-with-the-stream-modes-cfb-ofb.jpg" width="732" alt="What goes wrong with the stream modes CFB, OFB and CTR?">
+<img src="images/diagrams/readme-20-what-goes-wrong-with-the-stream-modes-cfb-ofb.jpg" width="910" alt="What goes wrong with the stream modes CFB, OFB and CTR?">
 
 In CTR the keystream depends only on the key, the nonce and the counter, never on the data. Two problems follow:
 
@@ -841,7 +841,7 @@ Don't use CTR on its own. Add a tag to it and you have GCM.
 
 They add a tag, which makes them AEADs. **AES-GCM is CTR encryption plus GHASH**, a polynomial MAC over GF(2¹²⁸) keyed with `H = AES(K, 0¹²⁸)`:
 
-<img src="images/diagrams/readme-21-what-do-gcm-ccm-and-gcm-siv-add.jpg" width="1000" alt="What do GCM, CCM and GCM-SIV add?">
+<img src="images/diagrams/readme-21-what-do-gcm-ccm-and-gcm-siv-add.jpg" width="748" alt="What do GCM, CCM and GCM-SIV add?">
 
 GCM needs one pass, runs in parallel and has hardware support (PCLMULQDQ). It is the default in TLS 1.3.
 
@@ -874,7 +874,7 @@ The result is added to the input and written out little-endian, as 64 bytes of k
 
 **Poly1305** is the MAC. It needs a new key for every message, and gets it from ChaCha20 itself (RFC 8439 §2.8): the first 32 bytes of block 0. The data is encrypted from block 1 on:
 
-<img src="images/diagrams/readme-22-how-does-chacha20-poly1305-work-and-when-do-i.jpg" width="1000" alt="How does ChaCha20-Poly1305 work, and when do I want XChaCha20?">
+<img src="images/diagrams/readme-22-how-does-chacha20-poly1305-work-and-when-do-i.jpg" width="777" alt="How does ChaCha20-Poly1305 work, and when do I want XChaCha20?">
 
 `ChaCha20Poly1305FromScratch` builds exactly this from `ChaCha20FromScratch` and `Poly1305FromScratch`. It matches both the RFC vector and the JDK's `ChaCha20-Poly1305` (Java 11+).
 
@@ -884,7 +884,7 @@ The nonce rule is the same as GCM's: 12-byte nonces must be unique, and `ChaCha2
 
 **XChaCha20-Poly1305 makes random nonces safe.** Its nonce has 24 bytes, big enough to pick at random for any realistic number of messages, so servers don't have to coordinate a counter. HChaCha20 turns the key and the first 16 nonce bytes into a subkey, and the ordinary AEAD runs under that subkey with the other 8:
 
-<img src="images/diagrams/readme-23-how-does-chacha20-poly1305-work-and-when-do-i.jpg" width="1000" alt="How does ChaCha20-Poly1305 work, and when do I want XChaCha20?">
+<img src="images/diagrams/readme-23-how-does-chacha20-poly1305-work-and-when-do-i.jpg" width="430" alt="How does ChaCha20-Poly1305 work, and when do I want XChaCha20?">
 
 It is specified in draft-irtf-cfrg-xchacha and shipped by libsodium, but it isn't in the JDK (as of JDK 27). `XChaCha20Poly1305` combines the from-scratch HChaCha20 with the JDK's ChaCha20-Poly1305, and passes the draft's test vector.
 
@@ -899,7 +899,7 @@ XTS (IEEE 1619, NIST SP 800-38E) uses the one thing that is there anyway, the se
 2. Block j gets its own mask `Tⱼ = T · αʲ`, which is one doubling in GF(2¹²⁸) per block.
 3. `Cⱼ = AES(K₁, Pⱼ ⊕ Tⱼ) ⊕ Tⱼ`.
 
-<img src="images/diagrams/readme-24-how-does-aes-xts-encrypt-a-disk.jpg" width="698" alt="How does AES-XTS encrypt a disk?">
+<img src="images/diagrams/readme-24-how-does-aes-xts-encrypt-a-disk.jpg" width="669" alt="How does AES-XTS encrypt a disk?">
 
 The same data in another sector, or at another place in the sector, now encrypts differently. That removes ECB's penguin without an IV.
 
@@ -924,7 +924,7 @@ SIV (Rogaway and Shrimpton, 2006; RFC 5297) needs no nonce, because it derives t
 2. `C = AES-CTR(K₂, plaintext)`, with the counter starting from `V`.
 3. Send `V ‖ C`. `V` is both the IV and the tag: decryption recomputes it and compares.
 
-<img src="images/diagrams/readme-25-what-is-aes-siv-and-when-is-deterministic.jpg" width="1000" alt="What is AES-SIV, and when is deterministic encryption what I want?">
+<img src="images/diagrams/readme-25-what-is-aes-siv-and-when-is-deterministic.jpg" width="444" alt="What is AES-SIV, and when is deterministic encryption what I want?">
 
 So the same key, associated data (AD) and plaintext always give the same output. That leaks which messages are equal, but sometimes it is exactly what you need:
 
@@ -945,7 +945,7 @@ Key wrapping encrypts a key under another key, the **key-encryption key (KEK)**.
 
 **AES-KW** (RFC 3394, NIST SP 800-38F) works on 8-byte halves of AES blocks. It starts from the fixed value `A = A6A6A6A6A6A6A6A6` and makes six passes over the key, 6n AES calls for n 8-byte blocks. The output is 8 bytes longer than the input:
 
-<img src="images/diagrams/readme-26-how-do-i-wrap-one-key-with-another-aes-kw.jpg" width="652" alt="How do I wrap one key with another (AES-KW)?">
+<img src="images/diagrams/readme-26-how-do-i-wrap-one-key-with-another-aes-kw.jpg" width="640" alt="How do I wrap one key with another (AES-KW)?">
 
 Unwrapping runs the steps backwards. If `A` doesn't come back as `A6A6…`, the wrapped key was changed or the KEK is wrong.
 
@@ -964,7 +964,7 @@ XSalsa20 extends the nonce to 24 bytes, the way XChaCha20 later did. HSalsa20 tu
 
 The first 32 bytes of keystream become the one-time Poly1305 key, and the rest encrypts the message. Poly1305 then authenticates the ciphertext. There is no associated data:
 
-<img src="images/diagrams/readme-27-what-is-nacl-s-secretbox-xsalsa20-poly1305.jpg" width="756" alt="What is NaCl&#x27;s secretbox (XSalsa20-Poly1305)?">
+<img src="images/diagrams/readme-27-what-is-nacl-s-secretbox-xsalsa20-poly1305.jpg" width="657" alt="What is NaCl&#x27;s secretbox (XSalsa20-Poly1305)?">
 
 `XSalsa20Poly1305` uses Bouncy Castle's `XSalsa20Engine` and `Poly1305`. Its messages are libsodium's `crypto_secretbox_easy` layout with the nonce in front, and it matches NaCl's own test vector.
 
@@ -977,7 +977,7 @@ Ascon is an AEAD for small devices. Dobraunig, Eichlseder, Mendel and Schläffer
 
 It is a sponge, like SHA-3 (strictly, a duplex), over a state of only 320 bits. The key, the nonce and the tag have 128 bits each. `p⁸` and `p¹²` are 8 and 12 rounds of its permutation:
 
-<img src="images/diagrams/readme-28-what-is-ascon-nist-s-lightweight-aead.jpg" width="1000" alt="What is Ascon, NIST&#x27;s lightweight AEAD?">
+<img src="images/diagrams/readme-28-what-is-ascon-nist-s-lightweight-aead.jpg" width="360" alt="What is Ascon, NIST&#x27;s lightweight AEAD?">
 
 The key goes in at the start and again at the end, so recovering one internal state doesn't directly give away the key.
 
@@ -1072,7 +1072,7 @@ Every algorithm above, except the plain hashes, is only as safe as its key. This
 
 **Use one key per purpose.** Don't use the encryption key as the MAC key too. Derive separate keys from one master secret, with `Hkdf.derive` ([§5.8](#hkdf)) or `Blake3.deriveKey`:
 
-<img src="images/diagrams/readme-29-where-should-a-key-come-from.jpg" width="878" alt="Where should a key come from?">
+<img src="images/diagrams/readme-29-where-should-a-key-come-from.jpg" width="996" alt="Where should a key come from?">
 
 <a id="key-storage"></a>
 ### <span style="color:hsl(80,80%,50%)">8.2 How do I store a secret key in Java?</span>
@@ -1088,7 +1088,7 @@ PKCS12 has been the default keystore type since Java 9. JCEKS is legacy and prot
 
 In production, prefer a key management service (KMS) or a hardware security module (HSM), with **envelope encryption**. A data key encrypts the data. A key-encryption key (KEK), which never leaves the KMS, encrypts the data key. You store the wrapped data key next to the ciphertext:
 
-<img src="images/diagrams/readme-30-how-do-i-store-a-secret-key-in-java.jpg" width="589" alt="How do I store a secret key in Java?">
+<img src="images/diagrams/readme-30-how-do-i-store-a-secret-key-in-java.jpg" width="598" alt="How do I store a secret key in Java?">
 
 To read a record back, the application asks the KMS to unwrap the data key:
 
@@ -1229,7 +1229,7 @@ This is a teaching version, with limits. The master key is in a Vault on the sam
 <a id="caas-architecture"></a>
 ### <span style="color:hsl(80,80%,50%)">9.2 How is it put together?</span>
 
-<img src="images/diagrams/readme-35-how-is-it-put-together.jpg" width="851" alt="How is it put together?">
+<img src="images/diagrams/readme-35-how-is-it-put-together.jpg" width="1000" alt="How is it put together?">
 
 A key's material is made in caas-server and sent to Vault, which encrypts it with the master key `caas-master` and returns `vault:v1:…`. PostgreSQL stores only that text, and the master key never leaves Vault. So a stolen database is useless without Vault.
 

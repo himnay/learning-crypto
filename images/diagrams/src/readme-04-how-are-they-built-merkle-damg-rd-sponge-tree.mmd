@@ -1,7 +1,7 @@
 flowchart BT
-    c0["chunk 0 (1 KiB)"] --> p01["parent"]
-    c1["chunk 1"] --> p01
-    c2["chunk 2"] --> p23["parent"]
-    c3["chunk 3"] --> p23
-    p01 --> root(["root: any output length"])
-    p23 --> root
+    c0["chunk 0 (1 KiB)"] -->|"1"| p01["parent"]
+    c1["chunk 1"] -->|"1"| p01
+    c2["chunk 2"] -->|"1"| p23["parent"]
+    c3["chunk 3"] -->|"1"| p23
+    p01 -->|"2"| root(["root: any output length"])
+    p23 -->|"2"| root

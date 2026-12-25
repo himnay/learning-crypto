@@ -1,8 +1,8 @@
-flowchart LR
-    kn["key, nonce"] --> b0["ChaCha20 block 0"] --> pk["one-time Poly1305 key<br/>(the first 32 bytes)"]
-    kn --> bs["ChaCha20 blocks 1, 2, …"] --> x(("⊕")) --> c["ciphertext"]
-    p["plaintext"] --> x
-    aad["AAD"] --> poly["Poly1305 over<br/>AAD ‖ pad ‖ C ‖ pad ‖ lengths"]
-    c --> poly
-    pk --> poly
-    poly --> tag(["16-byte tag"])
+flowchart TD
+    kn["key, nonce"] -->|"1"| b0["ChaCha20 block 0"] -->|"2"| pk["one-time Poly1305 key<br/>(the first 32 bytes)"]
+    kn -->|"3"| bs["ChaCha20 blocks 1, 2, …"] -->|"4"| x(("⊕")) -->|"5"| c["ciphertext"]
+    p["plaintext"] -->|"4"| x
+    aad["AAD"] -->|"6"| poly["Poly1305 over<br/>AAD ‖ pad ‖ C ‖ pad ‖ lengths"]
+    c -->|"6"| poly
+    pk -->|"6"| poly
+    poly -->|"7"| tag(["16-byte tag"])

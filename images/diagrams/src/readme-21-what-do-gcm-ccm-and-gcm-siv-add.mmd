@@ -1,9 +1,9 @@
-flowchart LR
-    n["nonce ‖ 2, 3, …"] --> ctr["AES(K): CTR keystream"] --> x(("⊕")) --> c["ciphertext"]
-    p["plaintext"] --> x
-    aad["AAD"] --> gh["GHASH, keyed with H = AES(K, 0¹²⁸),<br/>over AAD, ciphertext and both lengths"]
-    c --> gh
-    j0["nonce ‖ 1"] --> ej["AES(K)"]
-    gh --> xt(("⊕"))
-    ej --> xt
-    xt --> tag(["16-byte tag"])
+flowchart TD
+    n["nonce ‖ 2, 3, …"] -->|"1"| ctr["AES(K): CTR keystream"] -->|"2"| x(("⊕")) -->|"3"| c["ciphertext"]
+    p["plaintext"] -->|"2"| x
+    aad["AAD"] -->|"4"| gh["GHASH, keyed with H = AES(K, 0¹²⁸),<br/>over AAD, ciphertext and both lengths"]
+    c -->|"4"| gh
+    j0["nonce ‖ 1"] -->|"5"| ej["AES(K)"]
+    gh -->|"6"| xt(("⊕"))
+    ej -->|"6"| xt
+    xt -->|"7"| tag(["16-byte tag"])

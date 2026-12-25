@@ -1,7 +1,7 @@
 flowchart TD
-    key["128-bit key k0, k1"] --> init["v0 … v3 = key words ⊕<br/>'somepseudorandomlygeneratedbytes'"]
-    init --> word{"next 8-byte word m<br/>(the last one holds the length)"}
-    word --> mix["v3 ⊕= m<br/>c × SipRound<br/>v0 ⊕= m"]
-    mix -->|"more words"| word
-    mix -->|"done"| fin["v2 ⊕= 0xff<br/>d × SipRound"]
-    fin --> out(["v0 ⊕ v1 ⊕ v2 ⊕ v3<br/>64-bit hash"])
+    key["128-bit key k0, k1"] -->|"1"| init["v0 … v3 = key words ⊕<br/>'somepseudorandomlygeneratedbytes'"]
+    init -->|"2"| word{"next 8-byte word m<br/>(the last one holds the length)"}
+    word -->|"3"| mix["v3 ⊕= m<br/>c × SipRound<br/>v0 ⊕= m"]
+    mix -->|"4. more words"| word
+    mix -->|"5. done"| fin["v2 ⊕= 0xff<br/>d × SipRound"]
+    fin -->|"6"| out(["v0 ⊕ v1 ⊕ v2 ⊕ v3<br/>64-bit hash"])

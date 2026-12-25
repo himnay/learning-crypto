@@ -1,8 +1,8 @@
 flowchart TD
-    iv(["IV"]) --> f1["compress"]
-    b1["block 1"] --> f1
-    f1 -->|"state 1"| f2["compress"]
-    b2["block 2"] --> f2
-    f2 -->|"state 2 … n−1"| fn["compress"]
-    bn["block n<br/>ends with 0x80, zeros, bit length"] --> fn
-    fn -->|"state n"| d(["digest = the whole internal state"])
+    iv(["IV"]) -->|"1"| f1["compress"]
+    b1["block 1"] -->|"1"| f1
+    f1 -->|"2. state 1"| f2["compress"]
+    b2["block 2"] -->|"2"| f2
+    f2 -->|"3. state 2 … n−1"| fn["compress"]
+    bn["block n<br/>ends with 0x80, zeros, bit length"] -->|"3"| fn
+    fn -->|"4. state n"| d(["digest = the whole internal state"])

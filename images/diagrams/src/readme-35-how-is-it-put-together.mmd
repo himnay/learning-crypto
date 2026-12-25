@@ -1,7 +1,7 @@
 flowchart TD
-    svc(["Your services"]) -- "crypto API<br/>application API key" --> server
-    op(["Operator"]) --> console(["caas-console<br/>localhost:8081"])
-    console -- "admin API<br/>admin API key" --> server(["caas-server<br/>localhost:8080, Swagger UI"])
-    server --> pg[("PostgreSQL<br/>applications and wrapped keys")]
-    server -- "AppRole login" --> vault(["HashiCorp Vault<br/>localhost:8200, web UI<br/>master key, admin API key"])
-    server --> core(["crypto-core<br/>AesGcm, AesKeyWrap, Hmac, hashes"])
+    svc(["Your services"]) -->|"1. crypto API<br/>application API key"| server
+    op(["Operator"]) -->|"1"| console(["caas-console<br/>localhost:8081"])
+    console -->|"2. admin API<br/>admin API key"| server(["caas-server<br/>localhost:8080, Swagger UI"])
+    server -->|"3"| pg[("PostgreSQL<br/>applications and wrapped keys")]
+    server -->|"4. AppRole login"| vault(["HashiCorp Vault<br/>localhost:8200, web UI<br/>master key, admin API key"])
+    server -->|"5"| core(["crypto-core<br/>AesGcm, AesKeyWrap, Hmac, hashes"])

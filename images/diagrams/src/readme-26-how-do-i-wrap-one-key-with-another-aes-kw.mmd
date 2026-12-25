@@ -1,9 +1,9 @@
 flowchart TD
-    start(["A = A6A6A6A6A6A6A6A6<br/>R₁ … Rₙ = the key in 8-byte blocks"]) --> passes{"pass j = 0 … 5"}
-    passes --> blocks{"block i = 1 … n"}
-    blocks --> b["B = AES(KEK, A ‖ Rᵢ)"]
-    b --> a["A = first 8 bytes of B ⊕ (n·j + i)"]
-    a --> r["Rᵢ = last 8 bytes of B"]
-    r -->|"next block"| blocks
-    blocks -->|"all n blocks done"| passes
-    passes -->|"six passes done"| out(["wrapped key = A ‖ R₁ … Rₙ"])
+    start(["A = A6A6A6A6A6A6A6A6<br/>R₁ … Rₙ = the key in 8-byte blocks"]) -->|"1"| passes{"pass j = 0 … 5"}
+    passes -->|"2"| blocks{"block i = 1 … n"}
+    blocks -->|"3"| b["B = AES(KEK, A ‖ Rᵢ)"]
+    b -->|"4"| a["A = first 8 bytes of B ⊕ (n·j + i)"]
+    a -->|"5"| r["Rᵢ = last 8 bytes of B"]
+    r -->|"6. next block"| blocks
+    blocks -->|"7. all n blocks done"| passes
+    passes -->|"8. six passes done"| out(["wrapped key = A ‖ R₁ … Rₙ"])

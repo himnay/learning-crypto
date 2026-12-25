@@ -1,6 +1,6 @@
-flowchart LR
-    n["24-byte nonce"] -->|"bytes 0–15"| h["HChaCha20(key, ·)"] --> sk["subkey"]
-    n -->|"bytes 16–23"| n12["0x00000000 ‖ bytes 16–23"]
-    sk --> aead["ChaCha20-Poly1305"]
-    n12 --> aead
-    aead --> out(["nonce ‖ ciphertext ‖ tag"])
+flowchart TD
+    n["24-byte nonce"] -->|"1. bytes 0–15"| h["HChaCha20(key, ·)"] -->|"2"| sk["subkey"]
+    n -->|"3. bytes 16–23"| n12["0x00000000 ‖ bytes 16–23"]
+    sk -->|"4"| aead["ChaCha20-Poly1305"]
+    n12 -->|"4"| aead
+    aead -->|"5"| out(["nonce ‖ ciphertext ‖ tag"])

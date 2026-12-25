@@ -1,9 +1,9 @@
-flowchart LR
-    ad["AD₁ … ADₙ<br/>(a nonce is optional)"] --> s2v["S2V on AES-CMAC(K₁)"]
-    p["plaintext"] --> s2v
-    s2v --> v["V: 16 bytes,<br/>the synthetic IV and the tag"]
-    v --> ctr["AES-CTR(K₂), counter from V<br/>with bits 63 and 31 cleared"]
-    p --> ctr
-    ctr --> c["ciphertext"]
-    v --> out(["V ‖ ciphertext"])
-    c --> out
+flowchart TD
+    ad["AD₁ … ADₙ<br/>(a nonce is optional)"] -->|"1"| s2v["S2V on AES-CMAC(K₁)"]
+    p["plaintext"] -->|"1"| s2v
+    s2v -->|"2"| v["V: 16 bytes,<br/>the synthetic IV and the tag"]
+    v -->|"3"| ctr["AES-CTR(K₂), counter from V<br/>with bits 63 and 31 cleared"]
+    p -->|"3"| ctr
+    ctr -->|"4"| c["ciphertext"]
+    v -->|"5"| out(["V ‖ ciphertext"])
+    c -->|"5"| out

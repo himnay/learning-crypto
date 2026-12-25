@@ -1,4 +1,4 @@
 flowchart LR
-    master[("master secret<br/>from a KMS or secret manager")] --> h1["HKDF, info = 'orders/encryption'"] --> k1(["AES-256 key"])
-    master --> h2["HKDF, info = 'orders/mac'"] --> k2(["HMAC key"])
-    master --> h3["HKDF, info = 'audit/encryption'"] --> k3(["another AES-256 key"])
+    master[("master secret<br/>from a KMS or secret manager")] -->|"1"| h1["HKDF, info = 'orders/encryption'"] -->|"2"| k1(["AES-256 key"])
+    master -->|"1"| h2["HKDF, info = 'orders/mac'"] -->|"2"| k2(["HMAC key"])
+    master -->|"1"| h3["HKDF, info = 'audit/encryption'"] -->|"2"| k3(["another AES-256 key"])
