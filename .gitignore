@@ -5,3 +5,8 @@ target/
 .DS_Store
 *.class
 *.log
+
+# logs of the applications, and the accepted Splunk terms
+**/logs/*
+!/logs/.gitkeep
+/.env

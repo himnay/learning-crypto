@@ -21,3 +21,13 @@ caas:
     server-base-url: ${CAAS_SERVER_URL:http://localhost:8080}
     # Required. Without it the console refuses to start.
     admin-api-key: ${CAAS_ADMIN_API_KEY:}
+
+logging:
+  file:
+    name: ${LOG_DIR:logs}/${spring.application.name}.log
+  structured:
+    format:
+      file: logstash   # JSON in the file, for Splunk; the console keeps normal text
+    json:
+      add:
+        service: ${spring.application.name}   # to search by application in Splunk
