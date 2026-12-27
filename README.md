@@ -90,11 +90,18 @@ It is the companion code for the [Hashing](https://github.com/himnay/learning/bl
 
 A sound algorithm is easy to use wrongly: a nonce used twice, a tag compared with `equals`, a fast hash for passwords. That is why each algorithm here is shown in up to three ways:
 
+<img src="images/tables/README/three-ways-each-algorithm-is-shown.webp" width="700" alt="Table: Three ways each algorithm is shown (Wrapper, From scratch, Attack)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Three ways each algorithm is shown -->
 | Layer | Purpose | Examples |
 |---|---|---|
 | Wrapper | The right way to call the JDK or Bouncy Castle API: algorithm names, IV and nonce handling, constant-time verify, message format | `AesGcm`, `Hmac`, `Argon2id` |
 | From scratch | The algorithm written out by hand, checked against the standard's test vectors and against the JDK | `Sha256FromScratch`, `AesFromScratch`, `ChaCha20FromScratch` |
 | Attack | The failure behind the rule: run it and watch it break | `LengthExtensionAttack`, `PaddingOracleAttack`, `EcbPatternLeak` |
+
+</details>
 
 The official test vectors check all of them ([§11](#testing)).
 
@@ -105,12 +112,19 @@ If you only need to pick an algorithm, [§3](#which-algorithm) is the short answ
 
 What separates the families is whether there is a key, and what the output is good for:
 
+<img src="images/tables/README/four-families-at-a-glance.webp" width="860" alt="Table: Four families at a glance (Non-keyed hash, Keyed hash (MAC), Password hash, Symmetric cipher)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Four families at a glance -->
 | Family | Key | What it gives you | Reversible? | Speed goal | Examples here | Package |
 |---|---|---|---|---|---|---|
 | Non-keyed hash | none | detects accidental change; gives content an identity | no | fast | SHA-256, SHA-3, BLAKE3, RIPEMD-160, SM3; CRC-32 and MurmurHash3 for contrast | `hash.nonkeyed` |
 | Keyed hash (MAC) | shared secret | integrity **and** authenticity | no | fast | HMAC-SHA256, AES-CMAC, KMAC, keyed BLAKE2/3, Poly1305, SipHash; HKDF for deriving keys | `hash.keyed` |
 | Password hash | per-user salt, optional pepper | a verifier for low-entropy secrets that is expensive to brute-force | no | **deliberately slow**, memory-hard | Argon2id, scrypt, bcrypt, PBKDF2 | `hash.password` |
 | Symmetric cipher | shared secret | confidentiality, plus integrity if it is an AEAD | yes, with the key | fast | AES-GCM, ChaCha20-Poly1305, AES-XTS, AES-SIV, Ascon | `symmetric` |
+
+</details>
 
 Two terms from the table come back everywhere. A **MAC** (message authentication code) is a short tag that only a holder of the key can make or check. An **AEAD** (authenticated encryption with associated data) is a cipher that adds such a tag, so it hides the message and also detects any change to it.
 
@@ -185,6 +199,11 @@ Start from what you need (choices current as of 2026):
 
 The table gives the same choices in more detail, with what to avoid and the class to read:
 
+<img src="images/tables/README/which-algorithm-should-i-use.webp" width="671" alt="Table: Which algorithm should I use? (Check that a download or file is unchanged, Content-address or deduplicate at high speed, Catch accidental corruption on a wire or disk, Spread keys over hash-table buckets or …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Which algorithm should I use? -->
 | I need to… | Use | Avoid | Here |
 |---|---|---|---|
 | Check that a download or file is unchanged | SHA-256, or BLAKE3 for speed | MD5, SHA-1 | `Sha2`, `Blake3` |
@@ -209,6 +228,8 @@ The table gives the same choices in more detail, with what to avoid and the clas
 | Meet a Chinese or Japanese national standard | SM3 and SM4-GCM; Camellia-GCM | the national cipher in ECB, or in CBC without a MAC | `Sm3`, `Sm4`, `Camellia` |
 | Read data from a legacy system | DES, 3DES, Blowfish or RC4, only to decrypt and migrate | encrypting new data with them | `Des`, `TripleDes`, `Blowfish`, `Rc4` |
 
+</details>
+
 Six rules hold in every row:
 
 - Never use ECB.
@@ -230,11 +251,18 @@ A hash turns any input into a short, fixed-size digest, a fingerprint of the dat
 
 A hash is cryptographic if an attacker can't cheat it in three ways. They are listed from hardest to easiest:
 
+<img src="images/tables/README/what-makes-a-hash-cryptographic.webp" width="700" alt="Table: What makes a hash cryptographic? (Pre-image resistance, Second pre-image resistance, Collision resistance)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What makes a hash cryptographic? -->
 | Property | Attacker's task | Generic cost for an n-bit digest |
 |---|---|---|
 | Pre-image resistance | Given h, find any m with H(m) = h | 2ⁿ |
 | Second pre-image resistance | Given m₁, find m₂ ≠ m₁ with H(m₂) = H(m₁) | 2ⁿ |
 | Collision resistance | Find any m₁ ≠ m₂ with H(m₁) = H(m₂) | 2<sup>n/2</sup> (the birthday bound) |
+
+</details>
 
 Collisions fall first, because the attacker may choose both messages. MD5 and SHA-1 still have no practical pre-image attack, but collisions alone are enough to break certificates, signatures and deduplication.
 
@@ -305,12 +333,19 @@ It happened in practice. The Flickr API signed calls as `MD5(secret ‖ params)`
 
 How much of the state a digest shows decides whether a hash is affected:
 
+<img src="images/tables/README/which-hashes-does-length-extension-affect.webp" width="700" alt="Table: Which hashes does length extension affect? (MD5, SHA-1, SHA-256, SHA-512, SHA-224, SHA-384, SHA-512/256, SHA-3, BLAKE2, BLAKE3)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Which hashes does length extension affect? -->
 | Hash | State hidden | Length extension |
 |---|---|---|
 | MD5, SHA-1, SHA-256, SHA-512 | none | vulnerable |
 | SHA-224 | 32 bits | weak: the missing bits can be guessed |
 | SHA-384, SHA-512/256 | 128 and 256 bits | safe |
 | SHA-3, BLAKE2, BLAKE3 | a different design | immune |
+
+</details>
 
 The fix is HMAC ([§5.2](#hmac)), which is immune whatever hash it uses. Never use `H(secret ‖ message)`.
 
@@ -334,12 +369,19 @@ A **chosen-prefix** collision is worse: the attacker picks two different beginni
 
 **Keccak-256** is what Ethereum uses, and it gives different output from SHA3-256. Ethereum adopted Keccak before NIST added domain-separation bits, which changed the first padding byte from `0x01` to `0x06`. That byte and the rate are the only differences in the whole family:
 
+<img src="images/tables/README/keccak-256-sha-3-and-shake-what-differs.webp" width="860" alt="Table: Keccak-256, SHA-3 and SHAKE: what differs? (Keccak-256 (Ethereum), SHA3-256, SHAKE128, SHAKE256)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Keccak-256, SHA-3 and SHAKE: what differs? -->
 | Variant | First padding byte | Rate r | Capacity c | Factory |
 |---|---|---|---|---|
 | Keccak-256 (Ethereum) | `0x01` | 136 bytes | 512 bits | `KeccakSponge.keccak(256)` |
 | SHA3-256 | `0x06` | 136 bytes | 512 bits | `KeccakSponge.sha3(256)` |
 | SHAKE128 | `0x1F` | 168 bytes | 256 bits | `KeccakSponge.shake128(n)` |
 | SHAKE256 | `0x1F` | 136 bytes | 512 bits | `KeccakSponge.shake256(n)` |
+
+</details>
 
 The last byte of the final block also gets `0x80`, the closing 1 of the `pad10*1` rule. The effect of one padding byte is total: `Keccak-256("")` is `c5d24601…` and `SHA3-256("")` is `a7ffc6f8…` (`Sha3Test` and `KeccakTest` check both). In Ethereum code, a function called "SHA3" usually means Keccak-256. Solidity's function selectors use it too: the first 4 bytes of `Keccak-256("transfer(address,uint256)")` are `a9059cbb`, the bytes every ERC-20 `transfer` call starts with (`Keccak256.functionSelector`).
 
@@ -382,11 +424,18 @@ Bitcoin made it permanent. An address hashes the public key twice, adds a versio
 
 Use them against accidents and for speed, never against an attacker. They are much faster than SHA-256 and fine for what they were made for:
 
+<img src="images/tables/README/non-cryptographic-hashes.webp" width="860" alt="Table: Non-cryptographic hashes (CRC-32, CRC-32C (Castagnoli), MurmurHash3 (x86_32))">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Non-cryptographic hashes -->
 | Hash | Output | Made for | Where you meet it | Class |
 |---|---|---|---|---|
 | CRC-32 | 32 bits | Burst errors on a wire or a disk | Ethernet frames, gzip, ZIP, PNG | `Crc32.crc32`, from scratch |
 | CRC-32C (Castagnoli) | 32 bits | The same, with a better polynomial and a CPU instruction (SSE 4.2, ARMv8) | iSCSI, SCTP, ext4 and Btrfs metadata, Kafka record batches | `Crc32.crc32c`, the JDK's `CRC32C` |
 | MurmurHash3 (x86_32) | 32 bits | Spreading keys evenly over buckets | Guava's `Hashing.murmur3_32_fixed`; Cassandra's `Murmur3Partitioner` uses the 128-bit variant | `MurmurHash3`, from scratch |
+
+</details>
 
 **A CRC can be repaired after an edit.** It is linear: `crc(a ⊕ b) = crc(a) ⊕ crc(b) ⊕ crc(0…0)` for inputs of equal length. So `CrcForgery.forge(message, target)` can append four bytes that steer the CRC to any value it wants:
 
@@ -405,6 +454,11 @@ For keys you trust, MurmurHash3 does its job: `MurmurHash3.bucket` spreads 100,0
 
 All the cryptographic hashes from this section side by side (status as of 2026):
 
+<img src="images/tables/README/how-do-the-hash-algorithms-compare.webp" width="671" alt="Table: How do the hash algorithms compare? (MD5, SHA-1, RIPEMD-160, SHA-224 / SHA-256, SHA-384 / SHA-512, SHA-512/224, SHA-512/256, SM3, SHA3-224 to SHA3-512, Keccak-256, SHAKE128 / SHAKE256, BLAKE2b / BLAKE2s, BLAKE3)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: How do the hash algorithms compare? -->
 | Algorithm | Digest | Design | Status | Where you meet it | Class |
 |---|---|---|---|---|---|
 | MD5 | 128 bits | Merkle–Damgård | ❌ Broken. Collisions take seconds (Wang, 2004). Flame (2012) used a chosen-prefix collision to forge a Microsoft code-signing certificate | legacy checksums, ETags | `Md5` |
@@ -419,6 +473,8 @@ All the cryptographic hashes from this section side by side (status as of 2026):
 | SHAKE128 / SHAKE256 | any length | sponge, used as an XOF (extendable-output function) | ✅ | inside ML-KEM and ML-DSA (FIPS 203/204, 2024) | `Shake`, `KeccakSponge` |
 | BLAKE2b / BLAKE2s | 1–64 / 1–32 bytes | HAIFA structure with ChaCha-derived rounds | ✅ RFC 7693 | Argon2 internals, WireGuard (BLAKE2s), libsodium `crypto_generichash`, `b2sum` | `Blake2b`, `Blake2s` |
 | BLAKE3 | any length (32 bytes by default) | Merkle tree over 1 KiB chunks, 7 rounds | ✅ Not FIPS-approved | build caches, deduplication, content addressing, `b3sum` | `Blake3` |
+
+</details>
 
 <a id="hash-usage"></a>
 ### <span style="color:hsl(20,80%,58%)">4.11 How do I use the hashes?</span>
@@ -445,11 +501,18 @@ A plain hash can't tell who produced the data. A MAC can: sender and receiver sh
 
 Because both obvious ways fail:
 
+<img src="images/tables/README/why-not-just-hash-the-key-with-the-message.webp" width="700" alt="Table: Why not just hash the key with the message? (H(key ‖ message), H(message ‖ key), HMAC)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Why not just hash the key with the message? -->
 | Construction | Problem |
 |---|---|
 | `H(key ‖ message)` | Length extension with MD5, SHA-1 or SHA-2 ([§4.4](#length-extension)) |
 | `H(message ‖ key)` | An offline collision in H becomes a forgery. If equal-length `m₁` and `m₂` collide, then `H(m₁ ‖ k) = H(m₂ ‖ k)` for every key |
 | **HMAC** | ✅ Two nested hashes under two derived keys. It has a security proof, and even MD5 or SHA-1 collisions don't break it (but still choose SHA-256) |
+
+</details>
 
 <a id="hmac"></a>
 ### <span style="color:hsl(80,80%,50%)">5.2 How does HMAC work?</span>
@@ -492,6 +555,11 @@ The test uses the example from GitHub's documentation (`sha256=757107ea…`).
 
 HMAC is the default. The others exist because something else was already at hand (an AES chip, a GCM engine, a sponge), or because they are faster for a special job:
 
+<img src="images/tables/README/what-other-macs-are-there.webp" width="860" alt="Table: What other MACs are there? (Keyed BLAKE2 / BLAKE3, Poly1305, AES-CMAC (NIST SP 800-38B, RFC 4493), GMAC, KMAC128 / KMAC256 (NIST SP 800-185), SipHash-2-4 / SipHash-1-3)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What other MACs are there? -->
 | MAC | Idea | In this repo |
 |---|---|---|
 | Keyed BLAKE2 / BLAKE3 | The key goes into the hash's own parameters, so no nesting is needed | `Blake2bMac`, `Blake2sMac`, `Blake3Mac` |
@@ -500,6 +568,8 @@ HMAC is the default. The others exist because something else was already at hand
 | GMAC | GHASH, GCM's polynomial MAC over GF(2¹²⁸), with nothing to encrypt. Needs a unique nonce per tag | `AesGmac`: [§5.6](#gmac-kmac) |
 | KMAC128 / KMAC256 (NIST SP 800-185) | The SHA-3 sponge with the key absorbed first; a customization string and the output length are hashed in too | `Kmac`: [§5.6](#gmac-kmac) |
 | SipHash-2-4 / SipHash-1-3 | A small add-rotate-XOR PRF with a 128-bit key and a 64-bit output, made for hash tables | `SipHash`, from scratch: [§5.7](#siphash) |
+
+</details>
 
 The next sections take CMAC, GMAC, KMAC and SipHash in turn. HKDF, at the end, isn't a MAC, but it is built from one.
 
@@ -610,11 +680,18 @@ Encrypting passwords is wrong too: whoever gets the key gets every password back
 <a id="salt-pepper-phc"></a>
 ### <span style="color:hsl(80,80%,50%)">6.2 What are salt, pepper and the PHC string?</span>
 
+<img src="images/tables/README/salt-pepper-and-work-factor.webp" width="700" alt="Table: Salt, pepper and work factor (Salt, Pepper, Work factor)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Salt, pepper and work factor -->
 | Term | What it is | Where it lives |
 |---|---|---|
 | Salt | At least 16 random bytes, unique per hash. It defeats precomputed tables and hides equal passwords | Inside the stored string |
 | Pepper | A server-wide secret mixed into every hash, through Argon2's `secret` input or an HMAC before hashing. A database dump alone is then not enough to attack | KMS, HSM or a secret manager; never the database |
 | Work factor | Iterations, memory and parallelism | Inside the stored string |
+
+</details>
 
 Verifying a password needs the salt and the work factor again, so they are stored next to the hash, in one string. The PHC string format, used here for Argon2, scrypt and PBKDF2, looks like this:
 
@@ -632,11 +709,18 @@ bcrypt is older than PHC and uses the Modular Crypt Format instead. It is `$2b$1
 
 `DictionaryAttack` plays the attacker, and its test compares three cases:
 
+<img src="images/tables/README/dictionary-attack-against-each-kind-of-storage.webp" width="700" alt="Table: Dictionary attack against each kind of storage (Unsalted SHA-256, Salted Argon2id, Salted Argon2id, weak password)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Dictionary attack against each kind of storage -->
 | Storage | Attacker's work | Result in the test |
 |---|---|---|
 | Unsalted SHA-256 | Hash the wordlist once, then look each user up in a map | `sunshine` is found by lookup, and two users with that password share one hash |
 | Salted Argon2id | One full Argon2id per guess, **for each user** | The table finds nothing, and equal passwords get different hashes |
 | Salted Argon2id, weak password | The same | `dragon` still falls, after 5 guesses; a long passphrase survives the whole list |
+
+</details>
 
 The last row is the limit of password hashing: it buys time, but it doesn't fix `dragon`. So also reject known-breached passwords, for example with Have I Been Pwned's k-anonymity range API, rate-limit logins, and add MFA.
 
@@ -645,12 +729,19 @@ The last row is the limit of password hashing: it buys time, but it doesn't fix 
 
 Argon2id, unless something rules it out. The minimums are from the OWASP Password Storage Cheat Sheet (as of 2026):
 
+<img src="images/tables/README/password-hashing-algorithms-and-parameters.webp" width="860" alt="Table: Password hashing: algorithms and parameters (Argon2id, scrypt, bcrypt, PBKDF2-HMAC-SHA256)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Password hashing: algorithms and parameters -->
 | Algorithm | Minimum parameters | Memory-hard | Notes | Default class | Time here* |
 |---|---|---|---|---|---|
 | **Argon2id** | m = 19 MiB, t = 2, p = 1. Equivalent: 46 MiB with t = 1, 12 MiB with t = 3, 9 MiB with t = 4, 7 MiB with t = 5 | ✅ | First choice. Won the Password Hashing Competition (2015); RFC 9106 | `Argon2id()` | 62 ms |
 | scrypt | N = 2¹⁷ (128 MiB), r = 8, p = 1 | ✅ | Use when Argon2 isn't available | `Scrypt()` | 229 ms |
 | bcrypt | cost ≥ 10 | ❌ (4 KiB) | Passwords of 72 bytes at most ([§6.5](#bcrypt-72)). Still acceptable with that guard | `Bcrypt()` (cost 10) | 51 ms |
 | PBKDF2-HMAC-SHA256 | 600,000 iterations (210,000 for SHA-512) | ❌ | Only when FIPS 140 compliance requires it | `Pbkdf2()` | 153 ms |
+
+</details>
 
 \* One hash with the default parameters, measured by `CryptoTour` on a laptop. Tune the parameters so that one hash costs what your login latency budget allows on your own servers.
 
@@ -707,6 +798,11 @@ A hash can't be undone. A cipher can, by whoever has the key: the same key encry
 <a id="vocabulary"></a>
 ### <span style="color:hsl(20,80%,58%)">7.1 Which words do I need first?</span>
 
+<img src="images/tables/README/encryption-the-words-you-need-first.webp" width="700" alt="Table: Encryption: the words you need first (Block cipher, Stream cipher, Mode of operation, IV / nonce, Padding, AEAD, Tag)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Encryption: the words you need first -->
 | Term | Meaning |
 |---|---|
 | Block cipher | A keyed permutation of fixed-size blocks: AES uses 16 bytes; DES, 3DES and Blowfish use 8 |
@@ -716,6 +812,8 @@ A hash can't be undone. A cipher can, by whoever has the key: the same key encry
 | Padding | Fills up the last block in ECB and CBC (PKCS#7). Stream modes need none |
 | AEAD | Authenticated encryption with associated data. Produces ciphertext plus a tag, and any tampering is detected before plaintext is released. The AAD is header data that is authenticated but not encrypted |
 | Tag | The output of an AEAD or MAC; 16 bytes here |
+
+</details>
 
 Almost every cipher here sends its messages in the same layout: `IV or nonce ‖ ciphertext ‖ tag`. Only AEADs have a tag, and RC4 and ECB have no IV. The exceptions follow their own standards:
 
@@ -733,6 +831,11 @@ AES-128 treats the 16-byte block as a 4×4 grid of bytes, the state, and scrambl
 
 <img src="images/diagrams/readme-17-how-does-aes-work-inside.jpg" width="452" alt="How does AES work inside?">
 
+<img src="images/tables/README/the-steps-of-an-aes-round.webp" width="700" alt="Table: The steps of an AES round (SubBytes, ShiftRows, MixColumns, AddRoundKey, Key expansion)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: The steps of an AES round -->
 | Step | What it does | Why |
 |---|---|---|
 | SubBytes | Replaces each byte using the S-box: the byte's inverse in GF(2⁸) modulo x⁸ + x⁴ + x³ + x + 1, then an affine map, ⊕ `0x63` | The only non-linear step. The S-box has no fixed points |
@@ -740,6 +843,8 @@ AES-128 treats the 16-byte block as a 4×4 grid of bytes, the state, and scrambl
 | MixColumns | Multiplies each column by the fixed matrix [2 3 1 1; 1 2 3 1; 1 1 2 3; 3 1 1 2] over GF(2⁸) | One changed byte changes the whole column |
 | AddRoundKey | XORs the state with the round key | The only step that uses the key |
 | Key expansion | Expands 4, 6 or 8 key words into 44, 52 or 60. Every Nk-th word goes through RotWord, SubWord and ⊕ Rcon | Gives every round a different key |
+
+</details>
 
 `AesFromScratch` writes this out. It builds the S-box when the class loads, from the definition in the table, so no table is pasted in. Its tests check the S-box against FIPS 197 (`S(0x53) = 0xed`), Appendix C for all three key sizes, the key expansion of Appendix A.1 (`w[4] = a0fafe17`, `w[43] = b6630ca6`), and 300 random blocks against the JDK.
 
@@ -990,11 +1095,18 @@ The small state and the 5-bit S-box fit in very little hardware. The S-box is co
 
 Camellia and SM4 are national standards: Camellia in Japan (and in the EU's NESSIE portfolio), SM4 in China. Twofish was a finalist in the competition that chose AES. All three are also a hedge, in case AES ever breaks. None has a practical attack (as of 2026). AES stays the default because nearly every CPU accelerates it.
 
+<img src="images/tables/README/camellia-sm4-and-twofish.webp" width="860" alt="Table: Camellia, SM4 and Twofish (Camellia, SM4, Twofish)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Camellia, SM4 and Twofish -->
 | Cipher | Origin | Block / key | Rounds | Where you meet it | Test vectors |
 |---|---|---|---|---|---|
 | Camellia | NTT and Mitsubishi Electric, Japan (2000) | 128-bit / 128, 192 or 256-bit | 18 or 24 (Feistel) | Japan's CRYPTREC list, ISO/IEC 18033-3, TLS suites (RFC 5932, RFC 6367), OpenSSL and GnuPG | RFC 3713 |
 | SM4 | China (published 2006; GB/T 32907-2016) | 128-bit / 128-bit | 32 (unbalanced Feistel) | Chinese commercial cryptography: WAPI Wi-Fi, TLCP, the RFC 8998 TLS 1.3 suites. ARMv8.2 has SM4 instructions | the standard's examples 1 and 2 |
 | Twofish | Schneier, Kelsey, Whiting, Wagner, Hall and Ferguson (1998) | 128-bit / 128, 192 or 256-bit | 16 (Feistel) | AES finalist; VeraCrypt, KeePassXC, GnuPG | the Twofish paper's chained table |
+
+</details>
 
 All three have 128-bit blocks, so they fit into GCM exactly like AES. `BlockCipherGcm` runs Bouncy Castle's GCM over any `BlockCipher` engine, and `Camellia`, `Sm4` and `Twofish` only supply their engine. Each validates its key before calling `super(key)`, which Java 25's flexible constructor bodies (JEP 513) allow.
 
@@ -1005,12 +1117,19 @@ Each class also exposes `encryptBlock(key, block)`, the raw cipher on one block,
 
 Keep them only to decrypt and migrate old data. RC4's keystream isn't random enough. DES has too short a key. And DES, 3DES and Blowfish all have 64-bit blocks, which is too small:
 
+<img src="images/tables/README/why-are-rc4-des-3des-and-blowfish-legacy.webp" width="860" alt="Table: Why are RC4, DES, 3DES and Blowfish legacy? (RC4 (1987), DES (1977), 3DES / TDEA, Blowfish (1993))">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Why are RC4, DES, 3DES and Blowfish legacy? -->
 | Cipher | Block / key | Broken by | Status (as of 2026) | What the tests show |
 |---|---|---|---|---|
 | RC4 (1987) | stream / 40–2048-bit key | Keystream biases: the 2nd byte is 0 with probability 2/256 (Mantin–Shamir, 2001). WEP key recovery (Fluhrer–Mantin–Shamir, 2001). TLS cookie recovery (RC4 NOMORE, 2015) | Prohibited in TLS (RFC 7465, 2015). The JDK still ships `ARCFOUR` but disables it for TLS | The bias over 65,536 keys (~500 zeros where 256 are expected); with no IV, a reused key is a two-time pad; the RFC 6229 keystream |
 | DES (1977) | 64-bit / 56-bit (+ 8 parity bits) | Brute force: EFF's Deep Crack took 56 hours (1998), then 22 hours with distributed.net (1999) | Withdrawn (FIPS 46-3, in 2005) | Flipping all 8 parity bits gives the same ciphertext; the weak key `0101010101010101` is its own inverse |
 | 3DES / TDEA | 64-bit / 168-bit (112-bit effective) | The Sweet32 birthday attack on its 64-bit block (2016); also slow | NIST disallowed it for encryption after 2023 (SP 800-131A Rev 2) | The SP 800-67 example; `K1 = K2 = K3` collapses to single DES, which is EDE's compatibility trick |
 | Blowfish (1993) | 64-bit / 32–448-bit | Sweet32, because of its 64-bit block | Legacy. Its deliberately expensive key setup lives on in bcrypt | Eric Young's test vectors; the 8-byte IV and 8-byte padding |
+
+</details>
 
 **Sweet32** is what a small block costs. With a 64-bit block, two ciphertext blocks are expected to collide after about 2³² blocks, which is 32 GiB under one key. In CBC mode, a collision reveals the XOR of two plaintext blocks. The researchers recovered an HTTP cookie from 3DES-encrypted HTTPS after about 785 GB of traffic. AES's 128-bit block pushes the same bound out to 2⁶⁴ blocks.
 
@@ -1019,6 +1138,11 @@ Keep them only to decrypt and migrate old data. RC4's keystream isn't random eno
 
 Everything from this section in one table. The first five rows have no tag, and neither does XTS, so changes go unnoticed:
 
+<img src="images/tables/README/how-do-the-modes-of-operation-compare.webp" width="780" alt="Table: How do the modes of operation compare? (ECB, CBC, CFB, OFB, CTR, GCM, GCM-SIV, ChaCha20-Poly1305, XChaCha20-Poly1305, CCM, SIV, XTS, KW / KWP, XSalsa20-Poly1305, Ascon-AEAD128)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: How do the modes of operation compare? -->
 | Mode | IV / nonce | Padding | Parallel encrypt / decrypt | One flipped ciphertext bit → | Authenticated | If the IV / nonce repeats | Verdict |
 |---|---|---|---|---|---|---|---|
 | ECB | none | PKCS#7 | ✅ / ✅ | that block is garbled | ❌ | (deterministic anyway) | ❌ never |
@@ -1036,6 +1160,8 @@ Everything from this section in one table. The first five rows have no tag, and 
 | KW / KWP | none: a fixed initial value | KW: whole 8-byte blocks; KWP pads | ❌ / ❌ (six passes) | the integrity check fails | ✅ for keys | (deterministic by design) | ✅ wrapping keys |
 | XSalsa20-Poly1305 | 24 B; random is fine | none | ✅ / ✅ | the tag check fails | ✅ | same as GCM, but random 24-byte nonces don't repeat in practice | ✅ NaCl and libsodium `secretbox` |
 | Ascon-AEAD128 | 16 B, unique | none | ❌ / ❌ (one sponge) | the tag check fails | ✅ 16 B tag | keystream reuse, and the security guarantees are gone | ✅ small devices (NIST SP 800-232) |
+
+</details>
 
 Each row is tested against NIST, IEEE, RFC or the designers' own vectors ([§11](#testing)).
 
@@ -1133,6 +1259,11 @@ Every message gets its own random data key, the **content encryption key (CEK)**
 
 <img src="images/diagrams/readme-32-how-can-a-ciphertext-carry-everything-needed-to.jpg" width="1000" alt="How can a ciphertext carry everything needed to decrypt it?">
 
+<img src="images/tables/README/what-a-ciphertext-token-carries.webp" width="860" alt="Table: What a ciphertext token carries (①, ②, ③, ④, ⑤)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What a ciphertext token carries -->
 | # | Part | What it holds | Made by | Size |
 |---|---|---|---|---|
 | ① | Protected header | `alg`, `enc`, `kid` and `typ`: public, but authenticated | JSON, then base64url | 110 characters here |
@@ -1140,6 +1271,8 @@ Every message gets its own random data key, the **content encryption key (CEK)**
 | ③ | IV | the GCM nonce | random, picked inside `AesGcm` | 12 bytes |
 | ④ | Ciphertext | the message | AES-256-GCM under the CEK | as long as the message |
 | ⑤ | Tag | proof that ①, ③ and ④ are unchanged | AES-256-GCM, with the text of ① as associated data | 16 bytes |
+
+</details>
 
 In code, with this library's classes (`b64` is `Base64.getUrlEncoder().withoutPadding().encodeToString`, and `unb64` is `Base64.getUrlDecoder().decode`):
 
@@ -1184,6 +1317,11 @@ This is the token format of the repo's crypto service ([§9](#caas)).
 
 They follow the same idea: each stores a key reference in or next to the ciphertext, and keeps old key versions able to decrypt. They differ in where the reference sits, whether it is authenticated, and who moves old data to the new key. The details were checked against each vendor's docs in December 2026.
 
+<img src="images/tables/README/key-rotation-in-vault-google-cloud-kms-tink-and-aw.webp" width="768" alt="Table: Key rotation in Vault, Google Cloud KMS, Tink and AWS KMS (HashiCorp Vault Transit, Google Cloud KMS, Google Tink, AWS KMS, AWS Encryption SDK, Azure Key Vault, JWE, as in §8.3)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Key rotation in Vault, Google Cloud KMS, Tink and AWS KMS -->
 | Product | What travels with the ciphertext | After a rotation | Moving old data to the new key |
 |---|---|---|---|
 | HashiCorp Vault Transit | A text prefix `vault:v<N>:`, where N is the key version, then base64 of the IV and ciphertext | `rotate` adds a new key to the key ring. Old versions still decrypt, down to `min_decryption_version` | `rewrap` decrypts and re-encrypts with the newest key inside Vault, and "does not reveal the plaintext data" |
@@ -1193,6 +1331,8 @@ They follow the same idea: each stores a key reference in or next to the ciphert
 | AWS Encryption SDK | A message header: algorithm ID, message ID, encryption context, then each encrypted data key with its key provider ID and provider info (the KMS key ARN), closed by a header authentication tag | Every message has its own data key, wrapped by one or more KMS keys | Decrypt and encrypt the message again |
 | Azure Key Vault | Nothing: decrypt needs the key version in its URL, and encrypt returns the versioned key ID (`kid`) | Each version keeps its own `kid` | Store the `kid` next to the ciphertext yourself, for example in a JWE header |
 | JWE, as in [§8.3](#self-describing-ciphertext) | The protected header: `alg`, `enc`, `kid` and `typ`, authenticated as associated data | `kid` still finds the old key | Decrypt and re-encrypt inside the service |
+
+</details>
 
 The layouts side by side:
 
@@ -1246,6 +1386,11 @@ API keys are stored as a SHA-256 hash and a 12-character prefix. The database ca
 
 The crypto API takes an application's API key, and the admin API takes the admin key, both in the `X-API-Key` header:
 
+<img src="images/tables/README/what-does-the-api-offer.webp" width="700" alt="Table: What does the API offer? (Ciphertexts, Signatures, Data keys, Hashes, Own keys, Admin)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What does the API offer? -->
 | Group | Calls |
 |---|---|
 | Ciphertexts | `encrypt`, `decrypt`, `reencrypt`, and `decode`, which shows a token's parts and uses no key |
@@ -1255,15 +1400,24 @@ The crypto API takes an application's API key, and the admin API takes the admin
 | Own keys | list them, or read one |
 | Admin | register and list applications; create, list, rotate, disable and enable keys |
 
+</details>
+
 [caas-server's README](caas-server/README.md#what-does-the-api-look-like) lists every endpoint with its body and result.
 
 What a key can do is fixed by its **profile**, chosen when it is created:
 
+<img src="images/tables/README/key-profiles.webp" width="700" alt="Table: Key profiles (JWE-A128KW, JWE-A256KW, HMAC-SHA256, HMAC-SHA384, HMAC-SHA512, AES256-KW)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Key profiles -->
 | Profile | Format | Usage | Token |
 |---|---|---|---|
 | `JWE-A128KW`, `JWE-A256KW` | AES 128, AES 256 | Encrypt, Decrypt | JWE with `typ` `caas-ciphertext` |
 | `HMAC-SHA256`, `HMAC-SHA384`, `HMAC-SHA512` | HMAC 256, 384, 512 | Sign, Verify | detached JWS with `typ` `caas-sig` |
 | `AES256-KW` | AES 256 | Wrap key, Unwrap key | JWE with `typ` `caas-dek`, for data keys |
+
+</details>
 
 A key also has an environment (`DEV`, `SIT`, `UAT` or `PROD`) and a validity of 1 or 2 years. Its alias is its creation time in UTC, `yyyyMMddHHmmssSSS`, such as `20261210202518498`.
 
@@ -1320,12 +1474,19 @@ Grace ends on the old key's own expiry date, or on an earlier one you choose whe
 
 A key's status is worked out from the key and the clock, and never stored, so nothing has to run on a schedule. If several apply, Expired wins over Disabled, Disabled over Grace, and Grace over Active:
 
+<img src="images/tables/README/what-does-each-key-status-allow.webp" width="860" alt="Table: What does each key status allow? (Active, Grace, Expired, Disabled)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What does each key status allow? -->
 | Status | encrypt, sign, `datakey` | decrypt, verify, `datakey/decrypt` | source of `reencrypt`, `rewrap`, `resign` | target of `reencrypt`, `rewrap`, `resign` |
 |---|---|---|---|---|
 | Active | yes | yes | yes | yes |
 | Grace | **no**: `KEY_ROTATED`, naming the new alias | yes | yes | no |
 | Expired | no | no | no | no |
 | Disabled | no | no | no | no |
+
+</details>
 
 An Active key with 90 days or fewer left is marked **Rotation due**: a badge in the console, `rotationDue` in the API.
 
@@ -1335,7 +1496,7 @@ An Active key with 90 days or fewer left is marked **Rotation due**: a badge in 
 You need Docker, as well as JDK 27 and Maven. From the repository root:
 
 ```bash
-docker compose up -d --wait                # PostgreSQL on localhost:5437, Vault on localhost:8200
+docker compose up -d --wait                # PostgreSQL on localhost:5432, Vault on localhost:8200
 mvn -q -DskipTests package
 java -jar caas-server/target/caas-server.jar --spring.profiles.active=dev &
 java -jar caas-console/target/caas-console.jar --spring.profiles.active=dev &
@@ -1343,11 +1504,18 @@ java -jar caas-console/target/caas-console.jar --spring.profiles.active=dev &
 
 From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both with the active profile `dev`. Then open:
 
+<img src="images/tables/README/where-to-open-it.webp" width="700" alt="Table: Where to open it (The console, Swagger UI, to try every call, Vault's web UI)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Where to open it -->
 | What | Where | Sign in with |
 |---|---|---|
 | The console | http://localhost:8081 | nothing |
 | Swagger UI, to try every call | http://localhost:8080/swagger-ui.html | **Authorize** with `caas_dev-demo-key` (a demo application) or `dev-admin-key` (admin) |
 | Vault's web UI | http://localhost:8200/ui | method **Username**, `admin` / `admin` |
+
+</details>
 
 The dev profile fills an empty database with two demo applications and their keys, so there is something to look at. [caas-server's README](caas-server/README.md) explains the dev profile, Vault and the settings, and has the same tour with curl. The [Insomnia collection](insomnia/README.md) calls every endpoint.
 
@@ -1364,6 +1532,11 @@ To stop the apps, run `kill %1 %2`. `docker compose down` stops PostgreSQL and V
 
 Every attack in the repo, with the code that runs it and the way to stop it:
 
+<img src="images/tables/README/attack-demo-index.webp" width="780" alt="Table: Attack demo index (Length extension, CBC-MAC forgery, Collision, CRC forgery, Precomputed table, 72-byte truncation, Pattern leak (the penguin), Block cut-and-paste, IV bit flipping, Padding oracle, Ciphertext …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Attack demo index -->
 | Attack | What it breaks | Demo code | Test | Fix |
 |---|---|---|---|---|
 | Length extension | `SHA-256(secret ‖ msg)` used as a MAC | `LengthExtensionAttack` | `LengthExtensionAttackTest` | HMAC, SHA-3, BLAKE2/3 |
@@ -1385,6 +1558,8 @@ Every attack in the repo, with the code that runs it and the way to stop it:
 | Weak keys, ignored parity bits | DES | — | `DesTest` | AES |
 | Tag-comparison timing | MACs compared with `equals` | `MacFunction.verify` does it safely | — | `MessageDigest.isEqual` |
 
+</details>
+
 <a id="testing"></a>
 ## <span style="color:hsl(340,70%,60%)">11. 🧪 <a name="h-11-testing-and-test-vectors"><img src="images/icons/heading/README/11-testing-and-test-vectors.svg" height="36" align="middle" alt="Testing and test vectors"></a></span>
 
@@ -1403,6 +1578,11 @@ The CaaS modules add another 201 tests, for 716 in all. caas-server's start thei
 
 Where the vectors come from:
 
+<img src="images/tables/README/where-the-test-vectors-come-from.webp" width="671" alt="Table: Where the test vectors come from (RFC 1321, Wang, Feng, Lai and Yu (2004), FIPS 180-4 examples, FIPS 202 examples; NIST's SHA-3 example values, Ethereum's empty-input hash; the Solidity ABI specification, RFC …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Where the test vectors come from -->
 | Source | What it covers | Test class |
 |---|---|---|
 | RFC 1321 | the MD5 test suite | `Md5Test` |
@@ -1446,6 +1626,8 @@ Where the vectors come from:
 | Eric Young's Blowfish test vectors | Blowfish | `BlowfishTest` |
 | Grabbe, "The DES Algorithm Illustrated" | DES | `DesTest`, `TripleDesTest` |
 | NIST SP 800-67 example | 3DES | `TripleDesTest` |
+
+</details>
 
 A value that isn't printed in a standard, such as the 512-byte XTS sector's digest, was first reproduced outside Java with an independent implementation: Python's `hashlib` and `cryptography`, OpenSSL 3.5, libsodium, libgcrypt or Guava.
 
@@ -1508,6 +1690,11 @@ Then the ciphers. An `AeadCipher` is a `SymmetricCipher` that also takes associa
 
 All packages sit under `com.org.learning.crypto`:
 
+<img src="images/tables/README/which-package-holds-what.webp" width="671" alt="Table: Which package holds what? (common, hash.nonkeyed, hash.nonkeyed.md5, hash.nonkeyed.sha1, hash.nonkeyed.sha2, hash.nonkeyed.sha3, hash.nonkeyed.keccak, hash.nonkeyed.blake2, hash.nonkeyed.blake3, …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Which package holds what? -->
 | Package | Classes | What it shows |
 |---|---|---|
 | `common` | `Bytes`, `CryptoException` | Hex, UTF-8, XOR and bit-flip helpers; one unchecked exception for every failure |
@@ -1563,9 +1750,16 @@ All packages sit under `com.org.learning.crypto`:
 | `symmetric.blowfish` | `Blowfish` | Blowfish and its 64-bit block |
 | (root) | `CryptoTour` | A runnable tour of everything above |
 
+</details>
+
 <a id="tech-stack"></a>
 ### <span style="color:hsl(165,80%,45%)">12.4 What is it built with?</span>
 
+<img src="images/tables/README/what-is-it-built-with.webp" width="860" alt="Table: What is it built with? (Java (OpenJDK), Bouncy Castle, Maven, JUnit Jupiter, AssertJ, Spring Boot, PostgreSQL, GitHub Actions)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What is it built with? -->
 | Tool | Version (as of 2026) | Role |
 |---|---|---|
 | Java (OpenJDK) | 27 | JCA/JCE providers: SHA-2, SHA-3, HMAC, the HKDF `KDF` API, PBKDF2, AES modes and key wrap, ChaCha20-Poly1305, CRC-32C, legacy ciphers, PKCS12 |
@@ -1577,11 +1771,18 @@ All packages sit under `com.org.learning.crypto`:
 | PostgreSQL | 19, in Docker | CaaS data: applications and wrapped keys. The tests start their own with Testcontainers 2.0.5 |
 | GitHub Actions | `.github/workflows/ci.yml` | Runs `mvn -B verify` on Temurin 27 |
 
+</details>
+
 <a id="jdk-vs-bc"></a>
 ### <span style="color:hsl(45,80%,50%)">12.5 What does the JDK cover, and what comes from Bouncy Castle?</span>
 
 As of JDK 27:
 
+<img src="images/tables/README/what-does-the-jdk-cover-and-what-comes-from-bouncy.webp" width="671" alt="Table: What does the JDK cover, and what comes from Bouncy Castle? (MD5, SHA-1, SHA-2 (including SHA-512/224 and SHA-512/256), SHA-3, SHAKE128 / SHAKE256, Keccak-256 (Ethereum), BLAKE2, BLAKE3, RIPEMD-160, SM3, …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What does the JDK cover, and what comes from Bouncy Castle? -->
 | Need | JDK 27 | Used here |
 |---|---|---|
 | MD5, SHA-1, SHA-2 (including SHA-512/224 and SHA-512/256), SHA-3 | ✅ `MessageDigest` | JDK |
@@ -1612,6 +1813,8 @@ As of JDK 27:
 | Ascon-AEAD128 | ❌ | Bouncy Castle `AsconAEAD128` |
 | Camellia, SM4, Twofish | ❌ | Bouncy Castle engines, run in GCM by `BlockCipherGcm` |
 | RC4, DES, 3DES, Blowfish | ✅ (legacy) | JDK |
+
+</details>
 
 <a id="references"></a>
 ## <span style="color:hsl(285,80%,58%)">13. 📚 <a name="h-13-references"><img src="images/icons/heading/README/13-references.svg" height="36" align="middle" alt="References"></a></span>

@@ -8,7 +8,7 @@ The main README explains the ideas behind it: [why services shouldn't hold their
 
 You need JDK 27, Maven 3.9 and Docker.
 
-1. Start PostgreSQL and Vault from the repository root. They listen on 127.0.0.1, ports 5437 and 8200, so other machines can't reach them:
+1. Start PostgreSQL and Vault from the repository root. They listen on 127.0.0.1, ports 5432 and 8200, so other machines can't reach them:
 
    ```bash
    docker compose up -d --wait
@@ -56,6 +56,11 @@ Every call sends a key in the `X-API-Key` header.
 
 **An application** uses its own API key for the crypto API. Binary fields are standard base64, and a `?` marks an optional field. Another application's alias answers 404, the same as an unknown one, so aliases can't be probed.
 
+<img src="images/tables/README/what-does-the-api-look-like.webp" width="832" alt="Table: What does the API look like? (POST /api/v1/crypto/encrypt, POST /api/v1/crypto/decrypt, POST /api/v1/crypto/reencrypt, POST /api/v1/crypto/sign, POST /api/v1/crypto/verify, POST /api/v1/crypto/resign, POST …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What does the API look like? -->
 | Call | Body | Result |
 |---|---|---|
 | `POST /api/v1/crypto/encrypt` | `keyAlias`, `plaintext`, `aad?` | `keyAlias`, `ciphertext` (a JWE) |
@@ -71,8 +76,15 @@ Every call sends a key in the `X-API-Key` header.
 | `POST /api/v1/crypto/decode` | `token` (a JWE) | its five parts, decoded. Uses no key |
 | `GET /api/v1/keys`, `GET /api/v1/keys/{alias}` | | the caller's own keys, with their status and `rotatedTo` |
 
+</details>
+
 **An operator** uses the admin key for the admin API:
 
+<img src="images/tables/README/an-operator-uses-the-admin-key-for-the-admin-api.webp" width="700" alt="Table: An operator uses the admin key for the admin API (POST /api/v1/admin/apps, GET /api/v1/admin/apps, GET /api/v1/admin/apps/{appId}, POST /api/v1/admin/apps/{appId}/keys, GET …)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: An operator uses the admin key for the admin API -->
 | Call | Purpose |
 |---|---|
 | `POST /api/v1/admin/apps` | Register an application (`name`, `owner`, `description?`). The answer holds its API key, once |
@@ -83,10 +95,17 @@ Every call sends a key in the `X-API-Key` header.
 | `POST /api/v1/admin/keys/{alias}/rotate` | Rotate (`validityYears?`, `oldKeyExpiresAt?`). The answer is the new key |
 | `POST /api/v1/admin/keys/{alias}/disable`, `/enable` | Emergency stop, and its undo |
 
+</details>
+
 The main README lists the [key profiles](../README.md#caas-api) and says [which calls each key status allows](../README.md#caas-rotation).
 
 ## What does the `dev` profile set?
 
+<img src="images/tables/README/what-does-the-dev-profile-set.webp" width="860" alt="Table: What does the dev profile set? (Listens on (server.address), Vault (caas.vault.address), Vault login (AppRole), Admin key, Master key file from before Vault, Demo data)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: What does the dev profile set? -->
 | Setting | With `dev` | Without it |
 |---|---|---|
 | Listens on (`server.address`) | `127.0.0.1` only | Every network interface |
@@ -96,7 +115,9 @@ The main README lists the [key profiles](../README.md#caas-api) and says [which 
 | Master key file from before Vault | `~/.caas/master-key.p12`, password `dev-master-password`. Read only to move its keys under Vault | `CAAS_MASTER_KEYSTORE` and `CAAS_MASTER_KEYSTORE_PASSWORD` |
 | Demo data | `demo-orders` (2 keys) and `trading-partner` (9 keys), created at startup if the database has no applications | None |
 
-The database settings don't depend on the profile: `POSTGRES_HOST` (default `localhost`), `POSTGRES_PORT` (`5437`), and `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` (all `caas`).
+</details>
+
+The database settings don't depend on the profile: `POSTGRES_HOST` (default `localhost`), `POSTGRES_PORT` (`5432`), `POSTGRES_DB` (`postgres`), and `POSTGRES_USER` and `POSTGRES_PASSWORD` (both `admin`).
 
 > **The dev secrets are public.** `dev-admin-key`, `caas_dev-demo-key`, the Vault logins and `dev-master-password` are written in this repository. That's why the dev profile sets `server.address` to `127.0.0.1`, and why Vault listens on 127.0.0.1 too: only programs on this machine can reach them. Don't override it with `--server.address` or `SERVER_ADDRESS` while the dev profile is on. Without the profile, the server listens on every interface and its Vault login comes from the environment.
 

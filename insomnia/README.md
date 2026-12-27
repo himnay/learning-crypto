@@ -18,6 +18,11 @@
 
 ## Which secrets does it hold?
 
+<img src="images/tables/README/which-secrets-does-it-hold.webp" width="700" alt="Table: Which secrets does it hold? (admin_api_key, demo_api_key, vault_username, vault_password, app_api_key, vault_token)">
+
+<details><summary>Table as text (to search, copy and use the links)</summary>
+
+<!-- title: Which secrets does it hold? -->
 | Variable | Value | What it is |
 |---|---|---|
 | `admin_api_key` | `dev-admin-key` | The admin API key, for the `/api/v1/admin` calls. `vault/init.sh` puts it in Vault at `secret/caas/server`, and caas-server reads it from there |
@@ -25,6 +30,8 @@
 | `vault_username`, `vault_password` | `admin`, `admin` | The Vault UI login that `vault/init.sh` creates |
 | `app_api_key` | Saved the first time a request needs it | The environment's own application's API key. The server shows it only once, at registration |
 | `vault_token` | Saved the first time a Vault request needs it | A Vault token with the `caas-admin` policy |
+
+</details>
 
 - **These are the local stack's dev values**, already published in this repository. Never put a real secret in `caas-api.yaml`: it's committed to a public repository. For real secrets, use a **Private environment**: Insomnia neither exports nor syncs those.
 - **If you change a value elsewhere**, such as the Vault UI password or the admin key in Vault, change it in the **Base Environment** too. The **Admin API key (KV)** request checks that `admin_api_key` matches Vault.
