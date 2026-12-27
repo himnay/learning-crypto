@@ -1,5 +1,5 @@
 # Postgres and Vault for running caas-server locally (tests start their own containers with Testcontainers).
-# Postgres is on host port 5437, because other projects on this machine already use 5432 to 5436.
+# Postgres: jdbc:postgresql://localhost:5432/postgres (admin / admin), the same in all projects, so run one at a time.
 # Vault holds the master key; vault-init initialises and unseals it on every `docker compose up -d`.
 
 # The same project from any checkout of the repository (a git worktree has another folder name), so it always finds
@@ -16,16 +16,16 @@ services:
       vault-init:
         condition: service_completed_successfully
     environment:
-      POSTGRES_DB: caas
-      POSTGRES_USER: caas
-      POSTGRES_PASSWORD: caas
+      POSTGRES_DB: postgres
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
     ports:
       # Loopback only: the user and password above are in the repository.
-      - "127.0.0.1:5437:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - caas-postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U caas -d caas"]
+      test: ["CMD-SHELL", "pg_isready -U admin -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 10

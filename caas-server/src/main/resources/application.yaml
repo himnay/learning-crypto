@@ -5,9 +5,9 @@ spring:
   application:
     name: caas-server
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5437}/${POSTGRES_DB:caas}
-    username: ${POSTGRES_USER:caas}
-    password: ${POSTGRES_PASSWORD:caas}
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:postgres}
+    username: ${POSTGRES_USER:admin}
+    password: ${POSTGRES_PASSWORD:admin}
   mvc:
     problemdetails:
       enabled: true
