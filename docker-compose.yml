@@ -1,5 +1,5 @@
 # Vault for running caas-server locally (tests start their own containers with Testcontainers).
-# PostgreSQL is in docker-compose.postgres.yml.
+# PostgreSQL is installed on the machine itself, localhost:5432.
 # Vault holds the master key; vault-init initialises and unseals it on every `docker compose up -d`.
 
 # The same project from any checkout of the repository (a git worktree has another folder name), so it always finds

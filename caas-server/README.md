@@ -8,10 +8,9 @@ The main README explains the ideas behind it: [why services shouldn't hold their
 
 You need JDK 27, Maven 3.9 and Docker.
 
-1. Start PostgreSQL and Vault from the repository root. They listen on 127.0.0.1, ports 5432 and 8200, so other machines can't reach them:
+1. PostgreSQL has to run on your machine, on port 5432 ([setup](../README.md)). Then start Vault from the repository root. It listens on 127.0.0.1, port 8200, so other machines can't reach it:
 
    ```bash
-   docker compose -f docker-compose.postgres.yml up -d --wait
    docker compose up -d --wait
    ```
 

@@ -1496,14 +1496,13 @@ An Active key with 90 days or fewer left is marked **Rotation due**: a badge in 
 You need Docker, as well as JDK 27 and Maven. From the repository root:
 
 ```bash
-docker compose -f docker-compose.postgres.yml up -d --wait   # PostgreSQL on localhost:5432
 docker compose up -d --wait                 # Vault on localhost:8200
 mvn -q -DskipTests package
 java -jar caas-server/target/caas-server.jar --spring.profiles.active=dev &
 java -jar caas-console/target/caas-console.jar --spring.profiles.active=dev &
 ```
 
-The database is a PostgreSQL container that all my projects share (`docker-compose.postgres.yml`, the same file in every repo). If it runs already, the command changes nothing. The tables of this project are in the schema `caas`.
+The database is the PostgreSQL 19 installed on the machine itself: `localhost:5432`, database `postgres`, user and password `admin`. All my projects share it, and the tables of this one are in the schema `caas`. On a new machine, [install PostgreSQL](https://www.postgresql.org/download/) and create the user with `sudo -u postgres psql -c "create role admin superuser login password 'admin'"`.
 
 From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both with the active profile `dev`. Then open:
 
@@ -1647,7 +1646,6 @@ learning-crypto/
 ├── pom.xml                         parent: modules, shared properties, plugin versions, enforcer
 ├── .github/workflows/ci.yml        mvn -B verify on Temurin 27
 ├── docker-compose.yml, vault/      Vault for running CaaS locally
-├── docker-compose.postgres.yml     PostgreSQL, shared by all projects
 ├── insomnia/                       a collection of requests for the CaaS API
 ├── docs/superpowers/               design specs and implementation plans (history)
 ├── caas-server/                    CaaS REST API (Spring Boot): tokens, keys, Swagger UI, Flyway
