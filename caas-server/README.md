@@ -11,10 +11,11 @@ You need JDK 27, Maven 3.9 and Docker.
 1. Start PostgreSQL and Vault from the repository root. They listen on 127.0.0.1, ports 5432 and 8200, so other machines can't reach them:
 
    ```bash
+   docker compose -f docker-compose.postgres.yml up -d --wait
    docker compose up -d --wait
    ```
 
-   The first time, the `vault-init` container initialises Vault and creates what the server needs. Vault starts sealed after every restart, and the same command unseals it. The command returns once Vault is ready, and fails if `vault-init` fails: `docker compose logs vault-init` says why.
+   The first time, the `vault-init` container initialises Vault and creates what the server needs. Vault starts sealed after every restart, and the same command unseals it. PostgreSQL is shared by all my projects; the tables of this one are in the schema `caas`. If something is wrong with Vault, `docker compose logs vault-init` says why.
 
 2. Start the server with the `dev` profile:
    - **IntelliJ:** in the run configuration of `CaasServerApplication`, set **Active profiles** to `dev`, or add the environment variable `SPRING_PROFILES_ACTIVE=dev`.

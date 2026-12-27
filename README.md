@@ -1496,11 +1496,14 @@ An Active key with 90 days or fewer left is marked **Rotation due**: a badge in 
 You need Docker, as well as JDK 27 and Maven. From the repository root:
 
 ```bash
-docker compose up -d --wait                # PostgreSQL on localhost:5432, Vault on localhost:8200
+docker compose -f docker-compose.postgres.yml up -d --wait   # PostgreSQL on localhost:5432
+docker compose up -d --wait                 # Vault on localhost:8200
 mvn -q -DskipTests package
 java -jar caas-server/target/caas-server.jar --spring.profiles.active=dev &
 java -jar caas-console/target/caas-console.jar --spring.profiles.active=dev &
 ```
+
+The database is a PostgreSQL container that all my projects share (`docker-compose.postgres.yml`, the same file in every repo). If it runs already, the command changes nothing. The tables of this project are in the schema `caas`.
 
 From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both with the active profile `dev`. Then open:
 
@@ -1519,7 +1522,7 @@ From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both
 
 The dev profile fills an empty database with two demo applications and their keys, so there is something to look at. [caas-server's README](caas-server/README.md) explains the dev profile, Vault and the settings, and has the same tour with curl. The [Insomnia collection](insomnia/README.md) calls every endpoint.
 
-To stop the apps, run `kill %1 %2`. `docker compose down` stops PostgreSQL and Vault and keeps their data. `docker compose down -v` deletes the data, and with it every key.
+To stop the apps, run `kill %1 %2`. `docker compose down` stops Vault and keeps its data. `docker compose down -v` deletes the master key, and without it no stored key can be read any more. PostgreSQL keeps running, because other projects use it too.
 
 > [!CAUTION]
 > Keep the dev profile on your own machine. Its admin key, demo API key, Vault logins and old keystore password are all in this repository. That's why, under it, caas-server listens on 127.0.0.1 only, as the console and Vault always do. Don't override `server.address` while the dev profile is on.
@@ -1643,7 +1646,8 @@ This section is for finding your way in the code: what the repo is built with, w
 learning-crypto/
 ├── pom.xml                         parent: modules, shared properties, plugin versions, enforcer
 ├── .github/workflows/ci.yml        mvn -B verify on Temurin 27
-├── docker-compose.yml, vault/      PostgreSQL and Vault for running CaaS locally
+├── docker-compose.yml, vault/      Vault for running CaaS locally
+├── docker-compose.postgres.yml     PostgreSQL, shared by all projects
 ├── insomnia/                       a collection of requests for the CaaS API
 ├── docs/superpowers/               design specs and implementation plans (history)
 ├── caas-server/                    CaaS REST API (Spring Boot): tokens, keys, Swagger UI, Flyway

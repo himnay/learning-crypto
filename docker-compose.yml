@@ -1,5 +1,5 @@
-# Postgres and Vault for running caas-server locally (tests start their own containers with Testcontainers).
-# Postgres: jdbc:postgresql://localhost:5432/postgres (admin / admin), the same in all projects, so run one at a time.
+# Vault for running caas-server locally (tests start their own containers with Testcontainers).
+# PostgreSQL is in docker-compose.postgres.yml.
 # Vault holds the master key; vault-init initialises and unseals it on every `docker compose up -d`.
 
 # The same project from any checkout of the repository (a git worktree has another folder name), so it always finds
@@ -7,29 +7,6 @@
 name: learning-crypto
 
 services:
-  postgres:
-    image: postgres:19
-    container_name: caas-postgres
-    # Starts after vault-init has finished, so `docker compose up -d` returns only once Vault is ready, and fails when
-    # vault-init fails. Without this, `docker compose up -d --wait` reports vault-init's normal exit as a failure.
-    depends_on:
-      vault-init:
-        condition: service_completed_successfully
-    environment:
-      POSTGRES_DB: postgres
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: admin
-    ports:
-      # Loopback only: the user and password above are in the repository.
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - caas-postgres-data:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
   vault:
     image: hashicorp/vault:2.2.2
     container_name: caas-vault
@@ -82,7 +59,6 @@ services:
       - ./logs:/logs:ro                    # the applications write here, Splunk only reads
 
 volumes:
-  caas-postgres-data:
   caas-vault-data:
   caas-vault-logs:
   caas-vault-init:
