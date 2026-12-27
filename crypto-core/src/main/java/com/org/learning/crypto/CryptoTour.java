@@ -81,7 +81,7 @@ public final class CryptoTour {
     private CryptoTour() {
     }
 
-    public static void main(String[] args) {
+    static void main(String[] args) {
         hashes();
         keyedHashes();
         passwordHashing();
