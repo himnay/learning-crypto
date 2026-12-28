@@ -1521,7 +1521,7 @@ From an IDE, run `CaasServerApplication` and then `CaasConsoleApplication`, both
 
 The dev profile fills an empty database with two demo applications and their keys, so there is something to look at. [caas-server's README](caas-server/README.md) explains the dev profile, Vault and the settings, and has the same tour with curl. The [Insomnia collection](insomnia/README.md) calls every endpoint.
 
-To stop the apps, run `kill %1 %2`. `docker compose down` stops Vault and keeps its data. `docker compose down -v` deletes the master key, and without it no stored key can be read any more. PostgreSQL keeps running, because other projects use it too.
+To stop the apps, run `kill %1 %2`. Vault starts again by itself together with Docker, until you stop it: `docker compose down` stops Vault and keeps its data. `docker compose down -v` deletes the master key, and without it no stored key can be read any more. PostgreSQL keeps running, because other projects use it too.
 
 > [!CAUTION]
 > Keep the dev profile on your own machine. Its admin key, demo API key, Vault logins and old keystore password are all in this repository. That's why, under it, caas-server listens on 127.0.0.1 only, as the console and Vault always do. Don't override `server.address` while the dev profile is on.

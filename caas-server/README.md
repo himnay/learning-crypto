@@ -14,7 +14,7 @@ You need JDK 27, Maven 3.9 and Docker.
    docker compose up -d --wait
    ```
 
-   The first time, the `vault-init` container initialises Vault and creates what the server needs. Vault starts sealed after every restart, and the same command unseals it. PostgreSQL is shared by all my projects; the tables of this one are in the schema `caas`. If something is wrong with Vault, `docker compose logs vault-init` says why.
+   The first time, the `vault-init` container initialises Vault and creates what the server needs. Vault starts again together with Docker. It is sealed after every restart, and the `vault-unseal` container unseals it within seconds. PostgreSQL is shared by all my projects; the tables of this one are in the schema `caas`. If something is wrong with Vault, `docker compose logs vault-init` says why.
 
 2. Start the server with the `dev` profile:
    - **IntelliJ:** in the run configuration of `CaasServerApplication`, set **Active profiles** to `dev`, or add the environment variable `SPRING_PROFILES_ACTIVE=dev`.
@@ -151,11 +151,13 @@ The server brings the stored keys up to date:
 
 - **After a rotation of the master key,** keys move to the new version. Older versions keep decrypting. On the next start the server rewraps every key with the newest version, inside Vault, and logs "Rewrapped 11 keys with version 2 of the Vault master key". A key's `updated_at` doesn't change.
 - **Keys from before Vault** move on the first start. Keys wrapped by `~/.caas/master-key.p12` are unwrapped with it and wrapped by Vault, and the log says "Moved 11 keys from the master key in … to Vault". From then on the server doesn't need the file. The move is one way: a server from before Vault can't read the moved keys.
-- **Without Vault** the server doesn't start. It says "cannot reach Vault at http://127.0.0.1:8200" when Vault is down, and "Vault is sealed" after Vault has restarted. `docker compose up -d` unseals it.
+- **Without Vault** the server doesn't start. It says "cannot reach Vault at http://127.0.0.1:8200" when Vault is down, and "Vault is sealed" when Vault has just restarted. Wait a few seconds until `vault-unseal` has unsealed it. If it stays sealed, `docker compose up -d` starts that container again.
 
 ### How is Vault set up?
 
 `docker-compose.yml` runs `vault/init.sh` in the `vault-init` container on every `up`. The first time, it initialises Vault with a single unseal key. After that, it unseals Vault and adds anything missing. It keeps what's already there, such as a changed admin key or password, except the two policies and caas-server's AppRole role, which it writes back as the script has them.
+
+The `vault-unseal` container keeps running and looks at Vault every five seconds. When Vault is sealed, for example because Docker has restarted, it unseals it with the stored key ([vault/unseal.sh](../vault/unseal.sh)).
 
 To look around, open http://127.0.0.1:8200/ui and sign in with the method **Username**, user `admin` and password `admin`. Under **transit**, `caas-master` shows the master key's versions and has **Rotate**. Under **secret**, `caas/server` holds the admin key.
 

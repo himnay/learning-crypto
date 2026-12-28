@@ -727,8 +727,8 @@ collection:
       meta:
         id: req_5a62f8c7e6ada7f53bea7ebf6a2008fe
         sortKey: 100
-        description: 'No token. 200 means initialised, unsealed and active; 503 means sealed: run `docker compose up -d --wait`
-          again to unseal.'
+        description: 'No token. 200 means initialised, unsealed and active; 503 means sealed: wait a few seconds for the vault-unseal
+          container, or run `docker compose up -d --wait`.'
       method: GET
       scripts:
         afterResponse: |

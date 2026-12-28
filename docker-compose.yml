@@ -1,6 +1,7 @@
 # Vault for running caas-server locally (tests start their own containers with Testcontainers).
 # PostgreSQL is installed on the machine itself, localhost:5432.
 # Vault holds the master key; vault-init initialises and unseals it on every `docker compose up -d`.
+# Vault starts again together with Docker, and vault-unseal unseals it then. `docker compose stop` keeps it stopped.
 
 # The same project from any checkout of the repository (a git worktree has another folder name), so it always finds
 # its own containers and volumes.
@@ -10,6 +11,7 @@ services:
   vault:
     image: hashicorp/vault:2.2.2
     container_name: caas-vault
+    restart: unless-stopped
     # Server mode with vault/config/vault.hcl. The image's default is dev mode, which forgets everything on restart.
     entrypoint: ["vault", "server", "-config=/vault/config/vault.hcl"]
     ports:
@@ -39,6 +41,24 @@ services:
     volumes:
       - ./vault/init.sh:/vault/scripts/init.sh:ro
       - caas-vault-init:/vault/init
+
+  # Unseals Vault whenever it is sealed, so also after Docker has started it again.
+  vault-unseal:
+    image: hashicorp/vault:2.2.2
+    container_name: caas-vault-unseal
+    restart: unless-stopped
+    init: true                             # so it stops at once
+    depends_on:
+      vault-init:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/sh", "/vault/scripts/unseal.sh"]
+    environment:
+      VAULT_ADDR: http://vault:8200
+    # Root, because only root can read the unseal key.
+    user: root
+    volumes:
+      - ./vault/unseal.sh:/vault/scripts/unseal.sh:ro
+      - caas-vault-init:/vault/init:ro
 
   # ── Splunk: collects the logs in ./logs ── docker compose up -d splunk
   # http://localhost:8000 (admin / observability), first search: index=services
